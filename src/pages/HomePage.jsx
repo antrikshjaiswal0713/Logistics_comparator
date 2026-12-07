@@ -1,0 +1,62 @@
+import React, { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
+import Navbar from '../components/layout/Navbar';
+import HeroSection from '../components/home/HeroSection';
+import PhaseOverviewSection from '../components/home/PhaseOverviewSection';
+import ServicesSection from '../components/home/ServicesSection';
+import Footer from '../components/layout/Footer';
+
+export default function HomePage() {
+  const pickupInputRef = useRef(null);
+  const location = useLocation();
+
+  const handleFocusCalculator = () => {
+    const el =
+      document.getElementById('compare-rates') || document.getElementById('calculator');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setTimeout(() => {
+      pickupInputRef.current?.focus();
+    }, 350);
+  };
+
+  useEffect(() => {
+    if (location.state?.focusCalculator) {
+      const timer = setTimeout(() => {
+        handleFocusCalculator();
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+
+    if (location.hash) {
+      const targetId = location.hash.replace('#', '');
+      const timer = setTimeout(() => {
+        const target = document.getElementById(targetId);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    return undefined;
+  }, [location.hash, location.state]);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#0B0B0B]">
+      <Navbar onFocusCalculator={handleFocusCalculator} />
+      <main className="flex-1">
+        <HeroSection
+          pickupInputRef={pickupInputRef}
+          onCompareClick={handleFocusCalculator}
+          initialShipment={location.state?.shipment || null}
+        />
+        <PhaseOverviewSection onCompareClick={handleFocusCalculator} />
+        <ServicesSection onCompareClick={handleFocusCalculator} />
+      </main>
+      <Footer />
+    </div>
+  );
+}
