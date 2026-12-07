@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Scale,
@@ -7,6 +7,7 @@ import {
   RotateCcw,
   AlertCircle,
   Loader2,
+  Truck,
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -16,6 +17,11 @@ import ComparisonFilters from '../components/comparison/ComparisonFilters';
 import ComparisonCard from '../components/comparison/ComparisonCard';
 import { DEMO_COURIER_RECORDS, DEMONSTRATION_NOTICE } from '../data/demoCourierData';
 import { compareCouriers } from '../utils/comparisonEngine';
+import {
+  PAYMENT_MODES,
+  SHIPPING_PREFERENCES,
+  resolveServiceParam,
+} from '../config/shippingRules';
 
 const DEFAULT_FILTERS = {
   maxPrice: '',
@@ -35,12 +41,35 @@ function readStoredShipment() {
 export default function ComparePage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const pickupInputRef = useRef(null);
   const resultsRef = useRef(null);
 
-  const [activeShipment, setActiveShipment] = useState(
-    () => location.state?.shipment || readStoredShipment()
+  const rawServiceParam = searchParams.get('service');
+  const resolvedService = useMemo(
+    () => resolveServiceParam(rawServiceParam),
+    [rawServiceParam]
   );
+
+  const [activeShipment, setActiveShipment] = useState(() => {
+    if (location.state?.openCalculator) return null;
+    if (location.state?.shipment) return location.state.shipment;
+    const stored = readStoredShipment();
+    if (!stored) return null;
+    if (rawServiceParam !== null) {
+      const resolved = resolveServiceParam(rawServiceParam);
+      if (resolved.serviceId === 'cod') {
+        return stored.paymentMode === PAYMENT_MODES.COD ? stored : null;
+      }
+      if (
+        (stored.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+        resolved.shippingPreference
+      ) {
+        return null;
+      }
+    }
+    return stored;
+  });
   const [courierRecords, setCourierRecords] = useState(
     () => location.state?.couriers || DEMO_COURIER_RECORDS
   );
@@ -48,6 +77,49 @@ export default function ComparePage() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [isEditing, setIsEditing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.openCalculator) {
+      setActiveShipment(null);
+      setIsEditing(false);
+    }
+  }, [location.key, location.state?.openCalculator]);
+
+  useEffect(() => {
+    if (!activeShipment || location.state?.openCalculator) return;
+    if (rawServiceParam === null) return;
+    if (resolvedService.serviceId === 'cod') {
+      if (
+        activeShipment.paymentMode !== PAYMENT_MODES.COD ||
+        (activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+          SHIPPING_PREFERENCES.DOMESTIC
+      ) {
+        setActiveShipment((prev) =>
+          prev
+            ? {
+                ...prev,
+                paymentMode: PAYMENT_MODES.COD,
+                shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
+              }
+            : prev
+        );
+      }
+      return;
+    }
+    if (
+      (activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+      resolvedService.shippingPreference
+    ) {
+      setActiveShipment((prev) =>
+        prev
+          ? {
+              ...prev,
+              shippingPreference: resolvedService.shippingPreference,
+            }
+          : prev
+      );
+    }
+  }, [rawServiceParam, resolvedService, activeShipment, location.state?.openCalculator]);
 
   const { comparison, engineError } = useMemo(() => {
     try {
@@ -94,10 +166,44 @@ export default function ComparePage() {
     }
     setFilters(DEFAULT_FILTERS);
     setIsEditing(false);
+
+    const nextService =
+      rawServiceParam?.toLowerCase() === 'cod' &&
+      shipment.paymentMode === PAYMENT_MODES.COD &&
+      shipment.shippingPreference === SHIPPING_PREFERENCES.DOMESTIC
+        ? 'cod'
+        : shipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC;
+
+    navigate(`/compare?service=${nextService}`, {
+      replace: true,
+      state: { shipment, couriers },
+    });
+
     setTimeout(() => {
       setIsRefreshing(false);
       resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 180);
+  };
+
+  const handleServicePreferenceChange = (nextPreference) => {
+    setSearchParams({ service: nextPreference });
+  };
+
+  const handleShowAllDomestic = () => {
+    if (activeShipment) {
+      const updated = {
+        ...activeShipment,
+        shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
+      };
+      setActiveShipment(updated);
+      try {
+        sessionStorage.setItem('ratepulse_last_shipment', JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setFilters(DEFAULT_FILTERS);
+    setSearchParams({ service: SHIPPING_PREFERENCES.DOMESTIC });
   };
 
   const handleBackToCalculator = () => {
@@ -147,6 +253,8 @@ export default function ComparePage() {
               <div className="lg:col-span-6">
                 <ShipmentCalculator
                   pickupInputRef={pickupInputRef}
+                  serviceParam={rawServiceParam}
+                  onServicePreferenceChange={handleServicePreferenceChange}
                   onComparisonReady={handleComparisonReady}
                   onResetResults={() => setActiveShipment(null)}
                 />
@@ -160,10 +268,11 @@ export default function ComparePage() {
                   Enter Shipment Details to Compare
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-neutral-400">
-                  Enter your pickup and delivery PIN codes, actual weight, dimensions, and
-                  payment mode (or click <strong className="text-white">Sample</strong>)
-                  and submit <strong className="text-white">COMPARE SHIPPING RATES</strong>{' '}
-                  to view demonstration options sorted by price, speed, and value.
+                  Enter your pickup and delivery PIN codes, actual weight, dimensions,
+                  shipping preference, and payment mode (or click{' '}
+                  <strong className="text-white">Sample</strong>) and submit{' '}
+                  <strong className="text-white">COMPARE SHIPPING RATES</strong> to view
+                  demonstration options sorted by price, speed, and value.
                 </p>
               </div>
             </div>
@@ -184,12 +293,39 @@ export default function ComparePage() {
                   <ShipmentCalculator
                     pickupInputRef={pickupInputRef}
                     initialShipment={activeShipment}
+                    serviceParam={rawServiceParam}
+                    onServicePreferenceChange={handleServicePreferenceChange}
                     onComparisonReady={handleComparisonReady}
                     onResetResults={() => {
                       setActiveShipment(null);
                       setIsEditing(false);
                     }}
                   />
+                </div>
+              )}
+
+              {/* Active Shipping Preference Filter Banner */}
+              {(activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+                SHIPPING_PREFERENCES.DOMESTIC && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF572F]/35 bg-[#FF572F]/10 px-4 py-3 text-xs text-neutral-100 sm:text-sm">
+                  <div className="flex items-center gap-2">
+                    <Truck className="h-4 w-4 shrink-0 text-[#FF572F]" aria-hidden="true" />
+                    <span>
+                      Filtered to{' '}
+                      <strong className="text-white">
+                        {resolveServiceParam(activeShipment.shippingPreference).label}
+                      </strong>{' '}
+                      demonstration tiers (illustrative examples only; live carrier
+                      availability is not verified).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleShowAllDomestic}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/40 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#FF572F] hover:text-[#FF572F] cursor-pointer"
+                  >
+                    Show All Domestic Options
+                  </button>
                 </div>
               )}
 
@@ -237,16 +373,29 @@ export default function ComparePage() {
                   </h2>
                   <p className="mx-auto mt-2 max-w-md text-sm text-neutral-400">
                     Try increasing your maximum price limit, widening the delivery window,
-                    or switching payment availability back to All Modes.
+                    switching payment availability back to All Modes, or viewing all
+                    domestic options.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setFilters(DEFAULT_FILTERS)}
-                    className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#FF572F] px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#E54822] cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Reset Filters
-                  </button>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setFilters(DEFAULT_FILTERS)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F] px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#E54822] cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reset Filters
+                    </button>
+                    {(activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+                      SHIPPING_PREFERENCES.DOMESTIC && (
+                      <button
+                        type="button"
+                        onClick={handleShowAllDomestic}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:border-[#FF572F] hover:text-[#FF572F] cursor-pointer"
+                      >
+                        Show All Domestic Options
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 /* Courier Comparison Cards */

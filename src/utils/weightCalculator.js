@@ -1,7 +1,9 @@
 import {
   DEFAULT_VOLUMETRIC_DIVISOR,
   PAYMENT_MODES,
+  SHIPPING_PREFERENCE_OPTIONS,
   VALIDATION_LIMITS,
+  resolveServiceParam,
 } from '../config/shippingRules';
 
 /**
@@ -107,6 +109,14 @@ export function validateShipmentInput(form) {
     errors.paymentMode = 'Select either Prepaid or Cash on Delivery (COD).';
   }
 
+  if (
+    form.shippingPreference !== undefined &&
+    form.shippingPreference !== '' &&
+    !SHIPPING_PREFERENCE_OPTIONS.some((opt) => opt.id === form.shippingPreference)
+  ) {
+    errors.shippingPreference = 'Select a valid shipping preference.';
+  }
+
   return {
     isValid: Object.keys(errors).length === 0,
     errors,
@@ -127,6 +137,7 @@ export function buildShipmentSummary(form, divisor = DEFAULT_VOLUMETRIC_DIVISOR)
   const chargeableWeightKg = calculateChargeableWeight(actualWeightKg, volumetricWeightKg);
   const billingBasis =
     volumetricWeightKg > actualWeightKg ? 'volumetric' : 'actual';
+  const { shippingPreference } = resolveServiceParam(form.shippingPreference);
 
   return {
     pickupPin: String(form.pickupPin).trim(),
@@ -142,5 +153,6 @@ export function buildShipmentSummary(form, divisor = DEFAULT_VOLUMETRIC_DIVISOR)
     chargeableWeightKg,
     billingBasis,
     paymentMode: form.paymentMode,
+    shippingPreference,
   };
 }

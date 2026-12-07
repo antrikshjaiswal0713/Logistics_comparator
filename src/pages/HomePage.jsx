@@ -2,8 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import HeroSection from '../components/home/HeroSection';
-import PhaseOverviewSection from '../components/home/PhaseOverviewSection';
+import AboutUsSection from '../components/home/AboutUsSection';
 import ServicesSection from '../components/home/ServicesSection';
+import CourierCompaniesSection from '../components/home/CourierCompaniesSection';
 import Footer from '../components/layout/Footer';
 
 export default function HomePage() {
@@ -53,8 +54,9 @@ export default function HomePage() {
           onCompareClick={handleFocusCalculator}
           initialShipment={location.state?.shipment || null}
         />
-        <PhaseOverviewSection onCompareClick={handleFocusCalculator} />
+        <AboutUsSection onCompareClick={handleFocusCalculator} />
         <ServicesSection onCompareClick={handleFocusCalculator} />
+        <CourierCompaniesSection onCompareClick={handleFocusCalculator} />
       </main>
       <Footer />
     </div>

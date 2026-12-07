@@ -5,10 +5,11 @@ import {
   Box,
   CreditCard,
   Banknote,
+  Truck,
   Pencil,
   ArrowLeft,
 } from 'lucide-react';
-import { PAYMENT_MODES } from '../../config/shippingRules';
+import { PAYMENT_MODES, resolveServiceParam } from '../../config/shippingRules';
 
 export default function ComparisonSummary({
   shipment,
@@ -19,6 +20,7 @@ export default function ComparisonSummary({
   if (!shipment) return null;
 
   const isCod = shipment.paymentMode === PAYMENT_MODES.COD;
+  const preferenceLabel = resolveServiceParam(shipment.shippingPreference).label;
 
   return (
     <section
@@ -60,7 +62,7 @@ export default function ComparisonSummary({
       </div>
 
       {/* Metrics Grid */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
         <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
           <span className="block text-[11px] text-neutral-400">Pickup PIN</span>
           <span className="font-display mt-0.5 block text-sm font-bold text-white">
@@ -101,6 +103,16 @@ export default function ComparisonSummary({
           </span>
           <span className="font-display mt-0.5 block text-sm font-extrabold text-[#FF572F]">
             {shipment.chargeableWeightKg.toFixed(2)} kg
+          </span>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
+          <span className="flex items-center gap-1 text-[11px] text-neutral-400">
+            <Truck className="h-3 w-3 text-[#FF572F]" aria-hidden="true" />
+            Preference
+          </span>
+          <span className="font-display mt-0.5 block text-sm font-bold text-white">
+            {preferenceLabel}
           </span>
         </div>
 

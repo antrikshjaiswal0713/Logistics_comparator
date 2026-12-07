@@ -25,7 +25,7 @@ export default function Navbar({ onFocusCalculator }) {
 
   useEffect(() => {
     setMobileOpen(false);
-  }, [location.pathname, location.hash]);
+  }, [location.pathname, location.search, location.hash]);
 
   useEffect(() => {
     const onKeyDown = (e) => {

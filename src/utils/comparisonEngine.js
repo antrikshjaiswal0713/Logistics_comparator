@@ -1,8 +1,27 @@
-import { PAYMENT_MODES } from '../config/shippingRules';
+import {
+  PAYMENT_MODES,
+  SHIPPING_PREFERENCES,
+  resolveServiceParam,
+} from '../config/shippingRules';
 import { DEMO_COURIER_RECORDS } from '../data/demoCourierData';
 
 function round2(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Determine whether a demonstration or backend courier record supports the selected
+ * shipping preference without fabricating support for unconfirmed modes.
+ */
+function matchesShippingPreference(record, shippingPreference) {
+  if (!shippingPreference || shippingPreference === SHIPPING_PREFERENCES.DOMESTIC) {
+    return true;
+  }
+  if (Array.isArray(record.supportedPreferences)) {
+    return record.supportedPreferences.includes(shippingPreference);
+  }
+  const mode = typeof record.shippingMode === 'string' ? record.shippingMode.toLowerCase() : '';
+  return mode === shippingPreference;
 }
 
 /**
@@ -82,6 +101,20 @@ export function compareCouriers({
     };
   }
 
+  const { shippingPreference } = resolveServiceParam(shipment.shippingPreference);
+  const preferenceMatchedCouriers = couriers.filter((record) =>
+    matchesShippingPreference(record, shippingPreference)
+  );
+
+  if (preferenceMatchedCouriers.length === 0) {
+    return {
+      results: [],
+      priceBounds: { min: 0, max: 0 },
+      categoryWinners: { cheapestId: null, fastestId: null, bestValueId: null },
+      appliedPreference: shippingPreference,
+    };
+  }
+
   const paymentFilter = filters.paymentFilter || 'all';
   const effectivePaymentMode =
     paymentFilter === PAYMENT_MODES.PREPAID
@@ -90,7 +123,7 @@ export function compareCouriers({
         ? PAYMENT_MODES.COD
         : shipment.paymentMode;
 
-  const evaluated = couriers.map((record) =>
+  const evaluated = preferenceMatchedCouriers.map((record) =>
     evaluateCourierOption(record, shipment, effectivePaymentMode)
   );
 
@@ -171,6 +204,7 @@ export function compareCouriers({
     results: sorted,
     priceBounds,
     categoryWinners: { cheapestId, fastestId, bestValueId },
+    appliedPreference: shippingPreference,
   };
 }
 

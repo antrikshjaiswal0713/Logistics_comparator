@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
@@ -6,6 +6,7 @@ import {
   Ruler,
   CreditCard,
   Banknote,
+  Truck,
   ArrowRight,
   Info,
   RotateCcw,
@@ -16,7 +17,10 @@ import {
 import {
   DEFAULT_VOLUMETRIC_DIVISOR,
   PAYMENT_MODES,
+  SHIPPING_PREFERENCES,
+  SHIPPING_PREFERENCE_OPTIONS,
   WEIGHT_RULE_DISCLAIMER,
+  resolveServiceParam,
 } from '../../config/shippingRules';
 import {
   calculateVolumetricWeight,
@@ -32,6 +36,7 @@ const INITIAL_FORM = {
   lengthCm: '',
   widthCm: '',
   heightCm: '',
+  shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
   paymentMode: PAYMENT_MODES.PREPAID,
 };
 
@@ -42,6 +47,7 @@ const SAMPLE_FORM = {
   lengthCm: '28',
   widthCm: '22',
   heightCm: '15',
+  shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
   paymentMode: PAYMENT_MODES.PREPAID,
 };
 
@@ -50,21 +56,33 @@ export default function ShipmentCalculator({
   onComparisonReady,
   onResetResults,
   initialShipment,
+  serviceParam,
+  onServicePreferenceChange,
 }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState(() =>
-    initialShipment
-      ? {
-          pickupPin: initialShipment.pickupPin || '',
-          deliveryPin: initialShipment.deliveryPin || '',
-          weightKg: String(initialShipment.actualWeightKg ?? ''),
-          lengthCm: String(initialShipment.dimensionsCm?.length ?? ''),
-          widthCm: String(initialShipment.dimensionsCm?.width ?? ''),
-          heightCm: String(initialShipment.dimensionsCm?.height ?? ''),
-          paymentMode: initialShipment.paymentMode || PAYMENT_MODES.PREPAID,
-        }
-      : INITIAL_FORM
-  );
+  const prevServiceParamRef = useRef(serviceParam);
+  const [form, setForm] = useState(() => {
+    const resolved = resolveServiceParam(serviceParam);
+    if (initialShipment) {
+      return {
+        pickupPin: initialShipment.pickupPin || '',
+        deliveryPin: initialShipment.deliveryPin || '',
+        weightKg: String(initialShipment.actualWeightKg ?? ''),
+        lengthCm: String(initialShipment.dimensionsCm?.length ?? ''),
+        widthCm: String(initialShipment.dimensionsCm?.width ?? ''),
+        heightCm: String(initialShipment.dimensionsCm?.height ?? ''),
+        shippingPreference:
+          initialShipment.shippingPreference || resolved.shippingPreference,
+        paymentMode:
+          initialShipment.paymentMode || resolved.paymentMode || PAYMENT_MODES.PREPAID,
+      };
+    }
+    return {
+      ...INITIAL_FORM,
+      shippingPreference: resolved.shippingPreference,
+      paymentMode: resolved.paymentMode || INITIAL_FORM.paymentMode,
+    };
+  });
   const [errors, setErrors] = useState({});
   const [showRuleInfo, setShowRuleInfo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,11 +97,30 @@ export default function ShipmentCalculator({
       lengthCm: String(initialShipment.dimensionsCm?.length ?? ''),
       widthCm: String(initialShipment.dimensionsCm?.width ?? ''),
       heightCm: String(initialShipment.dimensionsCm?.height ?? ''),
+      shippingPreference:
+        initialShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC,
       paymentMode: initialShipment.paymentMode || PAYMENT_MODES.PREPAID,
     });
     setErrors({});
     setSubmitError('');
   }, [initialShipment]);
+
+  useEffect(() => {
+    if (serviceParam === prevServiceParamRef.current) return;
+    prevServiceParamRef.current = serviceParam;
+    if (serviceParam === undefined) return;
+    const resolved = resolveServiceParam(serviceParam);
+    setForm((prev) => ({
+      ...prev,
+      shippingPreference: resolved.shippingPreference,
+      ...(resolved.paymentMode ? { paymentMode: resolved.paymentMode } : {}),
+    }));
+    setErrors((prev) =>
+      prev.shippingPreference || prev.paymentMode
+        ? { ...prev, shippingPreference: undefined, paymentMode: undefined }
+        : prev
+    );
+  }, [serviceParam]);
 
   const liveVolumetricWeight = useMemo(
     () =>
@@ -123,14 +160,32 @@ export default function ShipmentCalculator({
     }
   };
 
+  const handleShippingPreferenceChange = (e) => {
+    const nextPreference = e.target.value;
+    setForm((prev) => ({ ...prev, shippingPreference: nextPreference }));
+    if (errors.shippingPreference) {
+      setErrors((prev) => ({ ...prev, shippingPreference: undefined }));
+    }
+    onServicePreferenceChange?.(nextPreference);
+  };
+
   const handleFillSample = () => {
-    setForm(SAMPLE_FORM);
+    setForm((prev) => ({
+      ...SAMPLE_FORM,
+      shippingPreference: prev.shippingPreference,
+      paymentMode: prev.paymentMode,
+    }));
     setErrors({});
     setSubmitError('');
   };
 
   const handleReset = () => {
-    setForm(INITIAL_FORM);
+    const resolved = resolveServiceParam(serviceParam);
+    setForm({
+      ...INITIAL_FORM,
+      shippingPreference: resolved.shippingPreference,
+      paymentMode: resolved.paymentMode || INITIAL_FORM.paymentMode,
+    });
     setErrors({});
     setSubmitError('');
     setShowRuleInfo(false);
@@ -167,7 +222,7 @@ export default function ShipmentCalculator({
       if (onComparisonReady) {
         onComparisonReady(response.shipment, response.couriers);
       } else {
-        navigate('/compare', {
+        navigate(`/compare?service=${response.shipment.shippingPreference}`, {
           state: {
             shipment: response.shipment,
             couriers: response.couriers,
@@ -182,6 +237,20 @@ export default function ShipmentCalculator({
       setIsSubmitting(false);
     }
   };
+
+  const selectedPreferenceLabel =
+    SHIPPING_PREFERENCE_OPTIONS.find((opt) => opt.id === form.shippingPreference)
+      ?.label || 'Domestic Shipping';
+  const isCodMode = form.paymentMode === PAYMENT_MODES.COD;
+  const selectedServiceLabel =
+    typeof serviceParam === 'string' &&
+    serviceParam.trim().toLowerCase() === 'cod' &&
+    isCodMode &&
+    form.shippingPreference === SHIPPING_PREFERENCES.DOMESTIC
+      ? 'COD Shipping (Cash on Delivery)'
+      : isCodMode
+        ? `${selectedPreferenceLabel} • COD`
+        : selectedPreferenceLabel;
 
   const inputBaseClass = (hasError) =>
     `w-full rounded-xl border bg-neutral-50/70 px-3.5 py-2.5 text-sm font-medium text-[#0B0B0B] placeholder:text-neutral-400 transition-all duration-150 focus:bg-white focus:outline-none focus:ring-4 ${
@@ -198,9 +267,18 @@ export default function ShipmentCalculator({
       {/* Card Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF572F]">
-            Rate Calculator
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF572F]">
+              Rate Calculator
+            </span>
+            <span
+              data-testid="selected-service-badge"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#0B0B0B]/15 bg-[#0B0B0B] px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              <Truck className="h-3 w-3 text-[#FF572F]" aria-hidden="true" />
+              {selectedServiceLabel}
+            </span>
+          </div>
           <h2 className="font-display mt-2 text-xl font-extrabold tracking-tight text-[#0B0B0B] sm:text-2xl">
             Compare Courier Rates
           </h2>
@@ -408,6 +486,36 @@ export default function ShipmentCalculator({
               </p>
             )}
           </div>
+        </div>
+
+        {/* Shipping Preference */}
+        <div className="group">
+          <label
+            htmlFor="shipping-preference"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+          >
+            <Truck className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+            Shipping Preference
+          </label>
+          <select
+            id="shipping-preference"
+            name="shippingPreference"
+            value={form.shippingPreference}
+            onChange={handleShippingPreferenceChange}
+            aria-invalid={Boolean(errors.shippingPreference)}
+            className={`${inputBaseClass(Boolean(errors.shippingPreference))} cursor-pointer`}
+          >
+            {SHIPPING_PREFERENCE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {errors.shippingPreference && (
+            <p className="mt-1 text-xs font-medium text-red-600">
+              {errors.shippingPreference}
+            </p>
+          )}
         </div>
 
         {/* Payment Mode */}

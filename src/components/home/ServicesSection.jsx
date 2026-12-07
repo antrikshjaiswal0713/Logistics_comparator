@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, Package, Zap, Truck, Plane, Banknote, ShoppingBag } from 'lucide-react';
 
 const SERVICE_CATEGORIES = [
@@ -103,7 +104,7 @@ export default function ServicesSection({ onCompareClick }) {
             return (
               <article
                 key={service.id}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#141414] transition-all duration-300 hover:-translate-y-1 hover:border-[#FF572F]/50 hover:shadow-2xl hover:shadow-black/60"
+                className="group relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#141414] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF572F] hover:shadow-2xl hover:shadow-[#FF572F]/15 focus-within:border-[#FF572F] focus-within:ring-2 focus-within:ring-[#FF572F]"
               >
                 {/* Consistent 16:10 Image Container */}
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-900">
@@ -135,17 +136,18 @@ export default function ServicesSection({ onCompareClick }) {
                   </div>
 
                   <div className="mt-5 border-t border-white/10 pt-4">
-                    <button
-                      type="button"
-                      onClick={onCompareClick}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#FF572F] transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] rounded cursor-pointer"
+                    <Link
+                      to={`/compare?service=${service.id}`}
+                      state={{ openCalculator: true }}
+                      aria-label={`Calculate shipping rates for ${service.title}`}
+                      className="inline-flex items-center gap-1.5 rounded text-xs font-bold uppercase tracking-wide text-[#FF572F] transition-colors group-hover:text-white hover:text-white focus:outline-none after:absolute after:inset-0 after:content-['']"
                     >
-                      Calculate for {service.title}
+                      <span>Calculate for {service.title}</span>
                       <ArrowUpRight
                         className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                         aria-hidden="true"
                       />
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </article>

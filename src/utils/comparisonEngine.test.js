@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compareCouriers, generateIllustrativeComparison } from './comparisonEngine';
 import { DEMO_COURIER_RECORDS } from '../data/demoCourierData';
-import { PAYMENT_MODES } from '../config/shippingRules';
+import { PAYMENT_MODES, SHIPPING_PREFERENCES } from '../config/shippingRules';
 
 describe('comparisonEngine', () => {
   const sampleShipment = {
@@ -93,5 +93,42 @@ describe('comparisonEngine', () => {
     const unavailable = rows.filter((r) => !r.availableForMode);
     expect(unavailable.length).toBeGreaterThan(0);
     expect(rows[rows.length - 1].availableForMode).toBe(false);
+  });
+
+  it('filters demonstration courier results according to shippingPreference without fabricating support', () => {
+    const surface = compareCouriers({
+      shipment: { ...sampleShipment, shippingPreference: SHIPPING_PREFERENCES.SURFACE },
+    });
+    expect(surface.results.length).toBe(2);
+    expect(surface.results.every((r) => r.shippingMode === 'Surface')).toBe(true);
+
+    const air = compareCouriers({
+      shipment: { ...sampleShipment, shippingPreference: SHIPPING_PREFERENCES.AIR },
+    });
+    expect(air.results.length).toBe(1);
+    expect(air.results[0].shippingMode).toBe('Air');
+
+    const express = compareCouriers({
+      shipment: { ...sampleShipment, shippingPreference: SHIPPING_PREFERENCES.EXPRESS },
+    });
+    expect(express.results.length).toBe(1);
+    expect(express.results[0].shippingMode).toBe('Express');
+
+    const ecommerce = compareCouriers({
+      shipment: { ...sampleShipment, shippingPreference: SHIPPING_PREFERENCES.ECOMMERCE },
+    });
+    expect(ecommerce.results.length).toBe(4);
+    expect(ecommerce.results.every((r) => r.codSupported)).toBe(true);
+
+    const customUnconfirmed = compareCouriers({
+      shipment: { ...sampleShipment, shippingPreference: SHIPPING_PREFERENCES.ECOMMERCE },
+      couriers: [
+        {
+          ...DEMO_COURIER_RECORDS[0],
+          supportedPreferences: undefined,
+        },
+      ],
+    });
+    expect(customUnconfirmed.results).toEqual([]);
   });
 });

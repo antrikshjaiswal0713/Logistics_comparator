@@ -5,7 +5,11 @@ import {
   validateShipmentInput,
   buildShipmentSummary,
 } from './weightCalculator';
-import { PAYMENT_MODES } from '../config/shippingRules';
+import {
+  PAYMENT_MODES,
+  SHIPPING_PREFERENCES,
+  resolveServiceParam,
+} from '../config/shippingRules';
 
 describe('weightCalculator', () => {
   it('computes volumetric weight with divisor 5000', () => {
@@ -71,5 +75,44 @@ describe('weightCalculator', () => {
     expect(summary.chargeableWeightKg).toBe(1.8);
     expect(summary.billingBasis).toBe('volumetric');
     expect(summary.paymentMode).toBe('cod');
+    expect(summary.shippingPreference).toBe(SHIPPING_PREFERENCES.DOMESTIC);
+  });
+
+  it('resolves all six service params and falls back cleanly for invalid values', () => {
+    expect(resolveServiceParam('domestic')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
+      paymentMode: null,
+      isValid: true,
+    });
+    expect(resolveServiceParam('express')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.EXPRESS,
+      paymentMode: null,
+      isValid: true,
+    });
+    expect(resolveServiceParam('surface')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.SURFACE,
+      paymentMode: null,
+      isValid: true,
+    });
+    expect(resolveServiceParam('air')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.AIR,
+      paymentMode: null,
+      isValid: true,
+    });
+    expect(resolveServiceParam('cod')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
+      paymentMode: PAYMENT_MODES.COD,
+      isValid: true,
+    });
+    expect(resolveServiceParam('ecommerce')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.ECOMMERCE,
+      paymentMode: null,
+      isValid: true,
+    });
+    expect(resolveServiceParam('unknown-service')).toMatchObject({
+      shippingPreference: SHIPPING_PREFERENCES.DOMESTIC,
+      paymentMode: null,
+      isValid: false,
+    });
   });
 });
