@@ -31,7 +31,9 @@ const DEFAULT_FILTERS = {
 
 function readStoredShipment() {
   try {
-    const raw = sessionStorage.getItem('ratepulse_last_shipment');
+    const raw =
+      sessionStorage.getItem('shipora_last_shipment') ||
+      sessionStorage.getItem('ratepulse_last_shipment');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -87,7 +89,24 @@ export default function ComparePage() {
 
   useEffect(() => {
     if (!activeShipment || location.state?.openCalculator) return;
-    if (rawServiceParam === null) return;
+    if (rawServiceParam === null) {
+      const targetPreference =
+        location.state?.shipment?.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC;
+      if (
+        (activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
+        targetPreference
+      ) {
+        setActiveShipment((prev) =>
+          prev
+            ? {
+                ...prev,
+                shippingPreference: targetPreference,
+              }
+            : prev
+        );
+      }
+      return;
+    }
     if (resolvedService.serviceId === 'cod') {
       if (
         activeShipment.paymentMode !== PAYMENT_MODES.COD ||
@@ -197,7 +216,7 @@ export default function ComparePage() {
       };
       setActiveShipment(updated);
       try {
-        sessionStorage.setItem('ratepulse_last_shipment', JSON.stringify(updated));
+        sessionStorage.setItem('shipora_last_shipment', JSON.stringify(updated));
       } catch {
         // ignore storage errors
       }
@@ -216,20 +235,20 @@ export default function ComparePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0B0B0B] text-white">
+    <div className="flex min-h-screen flex-col bg-[#101C2C] text-white">
       <Navbar onFocusCalculator={handleFocusCalculator} />
 
       <main className="flex-1 pt-28 pb-20 sm:pt-32">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {/* Page Header */}
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FF572F]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
               Courier Comparison Results
             </span>
             <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               COMPARE YOUR SHIPPING OPTIONS
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-neutral-300 sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
               Review available shipping options and choose what works best for your
               shipment.
             </p>
@@ -238,10 +257,10 @@ export default function ComparePage() {
           {/* Mandatory Demonstration Notice */}
           <div
             role="note"
-            className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-100 sm:text-sm"
+            className="mt-6 flex items-start gap-3 rounded-2xl border border-[#FF8A24]/35 bg-[#FF8A24]/10 p-4 text-xs leading-relaxed text-amber-100 sm:text-sm"
           >
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-400"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#FF8A24]"
               aria-hidden="true"
             />
             <p className="font-medium">{DEMONSTRATION_NOTICE}</p>
@@ -260,14 +279,14 @@ export default function ComparePage() {
                 />
               </div>
 
-              <div className="rounded-3xl border border-white/10 bg-[#141414] p-8 text-center sm:p-12 lg:col-span-6">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF572F]/15 text-[#FF572F]">
+              <div className="rounded-3xl border border-white/10 bg-[#17263B] p-8 text-center sm:p-12 lg:col-span-6">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2563EB]/20 text-[#20C997]">
                   <Scale className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <h2 className="font-display mt-4 text-xl font-extrabold text-white">
                   Enter Shipment Details to Compare
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-neutral-400">
+                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-300">
                   Enter your pickup and delivery PIN codes, actual weight, dimensions,
                   shipping preference, and payment mode (or click{' '}
                   <strong className="text-white">Sample</strong>) and submit{' '}
@@ -307,9 +326,9 @@ export default function ComparePage() {
               {/* Active Shipping Preference Filter Banner */}
               {(activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
                 SHIPPING_PREFERENCES.DOMESTIC && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF572F]/35 bg-[#FF572F]/10 px-4 py-3 text-xs text-neutral-100 sm:text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2563EB]/40 bg-[#2563EB]/15 px-4 py-3 text-xs text-slate-100 sm:text-sm">
                   <div className="flex items-center gap-2">
-                    <Truck className="h-4 w-4 shrink-0 text-[#FF572F]" aria-hidden="true" />
+                    <Truck className="h-4 w-4 shrink-0 text-[#20C997]" aria-hidden="true" />
                     <span>
                       Filtered to{' '}
                       <strong className="text-white">
@@ -322,7 +341,7 @@ export default function ComparePage() {
                   <button
                     type="button"
                     onClick={handleShowAllDomestic}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/40 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#FF572F] hover:text-[#FF572F] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#101C2C]/70 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:border-[#2563EB] hover:text-[#20C997] cursor-pointer"
                   >
                     Show All Domestic Options
                   </button>
@@ -353,25 +372,25 @@ export default function ComparePage() {
 
               {/* Loading State */}
               {isRefreshing ? (
-                <div className="flex flex-col items-center justify-center rounded-3xl border border-white/10 bg-[#141414] py-16 text-center">
+                <div className="flex flex-col items-center justify-center rounded-3xl border border-white/10 bg-[#17263B] py-16 text-center">
                   <Loader2
-                    className="h-8 w-8 animate-spin text-[#FF572F]"
+                    className="h-8 w-8 animate-spin text-[#2563EB]"
                     aria-hidden="true"
                   />
-                  <p className="mt-3 text-sm font-semibold text-neutral-200">
-                    Updating demonstration courier comparison...
+                  <p className="mt-3 text-sm font-semibold text-slate-200">
+                    Updating Shipora demonstration courier comparison...
                   </p>
                 </div>
               ) : comparison.results.length === 0 ? (
                 /* No-Results State */
-                <div className="rounded-3xl border border-white/10 bg-[#141414] p-10 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 text-[#FF572F]">
+                <div className="rounded-3xl border border-white/10 bg-[#17263B] p-10 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 text-[#20C997]">
                     <SearchX className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <h2 className="font-display mt-4 text-lg font-extrabold text-white">
                     No Demonstration Options Match Your Filters
                   </h2>
-                  <p className="mx-auto mt-2 max-w-md text-sm text-neutral-400">
+                  <p className="mx-auto mt-2 max-w-md text-sm text-slate-300">
                     Try increasing your maximum price limit, widening the delivery window,
                     switching payment availability back to All Modes, or viewing all
                     domestic options.
@@ -380,9 +399,9 @@ export default function ComparePage() {
                     <button
                       type="button"
                       onClick={() => setFilters(DEFAULT_FILTERS)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F] px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#E54822] cursor-pointer"
+                      className="shipora-btn-primary inline-flex items-center gap-1.5 rounded-full bg-[#2563EB] px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#17263B] cursor-pointer"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RotateCcw className="shipora-btn-icon h-3.5 w-3.5" aria-hidden="true" />
                       Reset Filters
                     </button>
                     {(activeShipment.shippingPreference || SHIPPING_PREFERENCES.DOMESTIC) !==
@@ -390,7 +409,7 @@ export default function ComparePage() {
                       <button
                         type="button"
                         onClick={handleShowAllDomestic}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:border-[#FF572F] hover:text-[#FF572F] cursor-pointer"
+                        className="shipora-btn-secondary inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white hover:border-[#2563EB] hover:text-[#20C997] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17263B] cursor-pointer"
                       >
                         Show All Domestic Options
                       </button>

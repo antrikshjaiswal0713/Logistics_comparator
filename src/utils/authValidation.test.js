@@ -4,7 +4,7 @@ import { validateLoginForm, validateRegisterForm } from './authValidation';
 describe('authValidation', () => {
   it('validates login email and password', () => {
     expect(
-      validateLoginForm({ email: 'seller@ratepulse.in', password: 'secret12' }).isValid
+      validateLoginForm({ email: 'seller@shipora.in', password: 'secret12' }).isValid
     ).toBe(true);
 
     const bad = validateLoginForm({ email: 'bad-email', password: '123' });

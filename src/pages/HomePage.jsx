@@ -31,7 +31,8 @@ export default function HomePage() {
     }
 
     if (location.hash) {
-      const targetId = location.hash.replace('#', '');
+      const rawId = location.hash.replace('#', '');
+      const targetId = rawId === 'courier-partners' ? 'courier-companies' : rawId;
       const timer = setTimeout(() => {
         const target = document.getElementById(targetId);
         if (target) {
@@ -46,7 +47,7 @@ export default function HomePage() {
   }, [location.hash, location.state]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0B0B0B]">
+    <div className="flex min-h-screen flex-col bg-[#101C2C]">
       <Navbar onFocusCalculator={handleFocusCalculator} />
       <main className="flex-1">
         <HeroSection

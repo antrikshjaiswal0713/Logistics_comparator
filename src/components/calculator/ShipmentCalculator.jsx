@@ -190,6 +190,7 @@ export default function ShipmentCalculator({
     setSubmitError('');
     setShowRuleInfo(false);
     try {
+      sessionStorage.removeItem('shipora_last_shipment');
       sessionStorage.removeItem('ratepulse_last_shipment');
     } catch {
       // ignore storage errors
@@ -213,7 +214,7 @@ export default function ShipmentCalculator({
       const response = await prepareShipmentComparison(form);
       try {
         sessionStorage.setItem(
-          'ratepulse_last_shipment',
+          'shipora_last_shipment',
           JSON.stringify(response.shipment)
         );
       } catch {
@@ -253,36 +254,40 @@ export default function ShipmentCalculator({
         : selectedPreferenceLabel;
 
   const inputBaseClass = (hasError) =>
-    `w-full rounded-xl border bg-neutral-50/70 px-3.5 py-2.5 text-sm font-medium text-[#0B0B0B] placeholder:text-neutral-400 transition-all duration-150 focus:bg-white focus:outline-none focus:ring-4 ${
+    `min-w-0 w-full rounded-xl border bg-slate-50/70 px-3 py-2.5 text-sm font-medium text-[#101C2C] placeholder:text-slate-400 transition-all duration-150 focus:bg-white focus:outline-none focus:ring-4 sm:px-3.5 ${
       hasError
         ? 'border-red-500 bg-red-50/30 focus:border-red-500 focus:ring-red-500/20'
-        : 'border-neutral-200 hover:border-neutral-300 focus:border-[#FF572F] focus:ring-[#FF572F]/15 focus:shadow-sm'
+        : 'border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]/15 focus:shadow-sm'
     }`;
 
   return (
     <div
       id="calculator"
-      className="relative w-full rounded-3xl border border-white/20 bg-white p-5 text-[#0B0B0B] shadow-2xl shadow-black/60 sm:p-7"
+      className="relative w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 text-[#101C2C] shadow-2xl shadow-[#101C2C]/45 sm:p-7"
     >
+      <div
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#2563EB] via-[#20C997] to-[#FF8A24]"
+        aria-hidden="true"
+      />
       {/* Card Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 pb-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 pt-1">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FF572F]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2563EB]/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
               Rate Calculator
             </span>
             <span
               data-testid="selected-service-badge"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#0B0B0B]/15 bg-[#0B0B0B] px-2.5 py-1 text-[11px] font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#101C2C]/15 bg-[#101C2C] px-2.5 py-1 text-[11px] font-semibold text-white"
             >
-              <Truck className="h-3 w-3 text-[#FF572F]" aria-hidden="true" />
+              <Truck className="h-3 w-3 text-[#20C997]" aria-hidden="true" />
               {selectedServiceLabel}
             </span>
           </div>
-          <h2 className="font-display mt-2 text-xl font-extrabold tracking-tight text-[#0B0B0B] sm:text-2xl">
+          <h2 className="font-display mt-2 text-xl font-extrabold tracking-tight text-[#101C2C] sm:text-2xl">
             Compare Courier Rates
           </h2>
-          <p className="mt-0.5 text-xs text-neutral-500 sm:text-sm">
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
             Enter PIN codes, weight &amp; parcel dimensions to calculate chargeable weight.
           </p>
         </div>
@@ -291,16 +296,16 @@ export default function ShipmentCalculator({
           <button
             type="button"
             onClick={handleFillSample}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#F3F3F3] px-2.5 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2563EB]/40 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[#FF8A24]" aria-hidden="true" />
             Sample
           </button>
           <button
             type="button"
             onClick={handleReset}
             aria-label="Reset calculator form"
-            className="inline-flex items-center gap-1 rounded-lg bg-[#F3F3F3] px-2.5 py-1.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
@@ -311,12 +316,12 @@ export default function ShipmentCalculator({
       <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
         {/* PIN Codes */}
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="group">
+          <div className="group min-w-0">
             <label
               htmlFor="pickup-pin"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
-              <MapPin className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+              <MapPin className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
               Pickup PIN Code
             </label>
             <input
@@ -340,13 +345,13 @@ export default function ShipmentCalculator({
             )}
           </div>
 
-          <div className="group">
+          <div className="group min-w-0">
             <label
               htmlFor="delivery-pin"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
               <MapPin
-                className="h-3.5 w-3.5 text-neutral-500 transition-colors group-focus-within:text-[#FF572F]"
+                className="h-3.5 w-3.5 text-slate-500 transition-colors group-focus-within:text-[#2563EB]"
                 aria-hidden="true"
               />
               Delivery PIN Code
@@ -373,13 +378,13 @@ export default function ShipmentCalculator({
         </div>
 
         {/* Actual Weight + Dimensions */}
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-          <div className="group">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5">
+          <div className="group min-w-0">
             <label
               htmlFor="actual-weight"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
-              <Scale className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+              <Scale className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
               Weight (kg)
             </label>
             <input
@@ -402,13 +407,13 @@ export default function ShipmentCalculator({
             )}
           </div>
 
-          <div className="group">
+          <div className="group min-w-0">
             <label
               htmlFor="length-cm"
-              className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
               <Ruler
-                className="h-3.5 w-3.5 text-neutral-500 transition-colors group-focus-within:text-[#FF572F]"
+                className="h-3.5 w-3.5 text-slate-500 transition-colors group-focus-within:text-[#2563EB]"
                 aria-hidden="true"
               />
               Length (cm)
@@ -433,10 +438,10 @@ export default function ShipmentCalculator({
             )}
           </div>
 
-          <div className="group">
+          <div className="group min-w-0">
             <label
               htmlFor="width-cm"
-              className="mb-1.5 block text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
               Width (cm)
             </label>
@@ -460,10 +465,10 @@ export default function ShipmentCalculator({
             )}
           </div>
 
-          <div className="group">
+          <div className="group min-w-0">
             <label
               htmlFor="height-cm"
-              className="mb-1.5 block text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
             >
               Height (cm)
             </label>
@@ -489,12 +494,12 @@ export default function ShipmentCalculator({
         </div>
 
         {/* Shipping Preference */}
-        <div className="group">
+        <div className="group min-w-0">
           <label
             htmlFor="shipping-preference"
-            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 transition-colors group-focus-within:text-[#FF572F]"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 transition-colors group-focus-within:text-[#2563EB]"
           >
-            <Truck className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+            <Truck className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
             Shipping Preference
           </label>
           <select
@@ -520,23 +525,23 @@ export default function ShipmentCalculator({
 
         {/* Payment Mode */}
         <div>
-          <span className="mb-1.5 block text-xs font-semibold text-neutral-700">
+          <span className="mb-1.5 block text-xs font-semibold text-slate-700">
             Payment Mode
           </span>
           <div
             role="radiogroup"
             aria-label="Payment Mode"
-            className="grid grid-cols-1 gap-2 rounded-2xl bg-[#F3F3F3] p-1.5 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-2 rounded-2xl bg-[#F1F5F9] p-1.5 sm:grid-cols-2"
           >
             <button
               type="button"
               role="radio"
               aria-checked={form.paymentMode === PAYMENT_MODES.PREPAID}
               onClick={() => handlePaymentModeChange(PAYMENT_MODES.PREPAID)}
-              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] sm:text-sm cursor-pointer ${
+              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:text-sm cursor-pointer ${
                 form.paymentMode === PAYMENT_MODES.PREPAID
-                  ? 'bg-[#0B0B0B] text-white shadow-sm'
-                  : 'text-neutral-600 hover:bg-white/60 hover:text-[#0B0B0B]'
+                  ? 'bg-[#101C2C] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white/80 hover:text-[#101C2C]'
               }`}
             >
               <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -548,10 +553,10 @@ export default function ShipmentCalculator({
               role="radio"
               aria-checked={form.paymentMode === PAYMENT_MODES.COD}
               onClick={() => handlePaymentModeChange(PAYMENT_MODES.COD)}
-              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] sm:text-sm cursor-pointer ${
+              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] sm:text-sm cursor-pointer ${
                 form.paymentMode === PAYMENT_MODES.COD
-                  ? 'bg-[#0B0B0B] text-white shadow-sm'
-                  : 'text-neutral-600 hover:bg-white/60 hover:text-[#0B0B0B]'
+                  ? 'bg-[#101C2C] text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-white/80 hover:text-[#101C2C]'
               }`}
             >
               <Banknote className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -564,43 +569,43 @@ export default function ShipmentCalculator({
         </div>
 
         {/* Live Volumetric & Chargeable Weight Strip */}
-        <div className="rounded-2xl border border-neutral-200 bg-[#F3F3F3]/80 p-3.5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div>
-              <span className="block text-[11px] font-medium text-neutral-500">
+        <div className="rounded-2xl border border-slate-200 bg-[#F1F5F9] p-3.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-2.5">
+              <span className="block text-[11px] font-medium text-slate-500">
                 Actual Weight
               </span>
-              <span className="font-display text-sm font-bold text-[#0B0B0B] sm:text-base">
+              <span className="font-display text-sm font-bold text-[#101C2C] sm:text-base">
                 {Number(form.weightKg) > 0 ? `${Number(form.weightKg).toFixed(2)} kg` : '—'}
               </span>
             </div>
-            <div>
-              <span className="block text-[11px] font-medium text-neutral-500">
+            <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-2.5">
+              <span className="block text-[11px] font-medium text-slate-500">
                 Volumetric (÷ {DEFAULT_VOLUMETRIC_DIVISOR})
               </span>
-              <span className="font-display text-sm font-bold text-[#0B0B0B] sm:text-base">
+              <span className="font-display text-sm font-bold text-[#101C2C] sm:text-base">
                 {liveVolumetricWeight > 0 ? `${liveVolumetricWeight.toFixed(2)} kg` : '—'}
               </span>
             </div>
-            <div className="col-span-2 sm:col-span-1">
-              <span className="block text-[11px] font-medium text-neutral-500">
+            <div className="col-span-2 min-w-0 rounded-xl border border-[#2563EB]/30 bg-[#2563EB]/5 p-2.5 sm:col-span-1">
+              <span className="block text-[11px] font-semibold text-[#101C2C]">
                 Chargeable Weight
               </span>
-              <span className="font-display text-sm font-extrabold text-[#FF572F] sm:text-base">
+              <span className="font-display text-sm font-extrabold text-[#2563EB] sm:text-base">
                 {liveChargeableWeight > 0 ? `${liveChargeableWeight.toFixed(2)} kg` : '—'}
               </span>
             </div>
           </div>
 
-          <div className="mt-2.5 flex items-start justify-between gap-2 border-t border-neutral-200/80 pt-2">
-            <p className="text-[11px] leading-relaxed text-neutral-600">
+          <div className="mt-2.5 flex items-start justify-between gap-2 border-t border-slate-200 pt-2">
+            <p className="min-w-0 text-[11px] leading-relaxed text-slate-600">
               Formula: (L × W × H) / {DEFAULT_VOLUMETRIC_DIVISOR}. Charged on whichever is higher.
             </p>
             <button
               type="button"
               onClick={() => setShowRuleInfo((prev) => !prev)}
               aria-expanded={showRuleInfo}
-              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#FF572F] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] rounded cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded cursor-pointer"
             >
               <Info className="h-3.5 w-3.5" aria-hidden="true" />
               {showRuleInfo ? 'Hide note' : 'Weight rules'}
@@ -608,7 +613,7 @@ export default function ShipmentCalculator({
           </div>
 
           {showRuleInfo && (
-            <p className="mt-2 rounded-xl border border-neutral-200 bg-white p-2.5 text-[11px] leading-relaxed text-neutral-600">
+            <p className="mt-2 rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] leading-relaxed text-slate-600">
               {WEIGHT_RULE_DISCLAIMER}
             </p>
           )}
@@ -628,7 +633,7 @@ export default function ShipmentCalculator({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FF572F] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#FF572F]/30 transition-all hover:bg-[#E54822] hover:shadow-[#FF572F]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0B] disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
+          className="shipora-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#2563EB]/30 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#101C2C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
         >
           {isSubmitting ? (
             <>
@@ -638,7 +643,7 @@ export default function ShipmentCalculator({
           ) : (
             <>
               COMPARE SHIPPING RATES
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="shipora-btn-arrow h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>

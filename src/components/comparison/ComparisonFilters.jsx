@@ -31,7 +31,7 @@ export default function ComparisonFilters({
   priceBounds,
   resultCount,
 }) {
-  const sliderMin = Math.max(50, priceBounds.min || 50);
+  const sliderMin = Math.max(1, priceBounds.min || 1);
   const sliderMax = Math.max(sliderMin + 50, priceBounds.max || 500);
   const activeMaxPrice =
     filters.maxPrice !== '' && filters.maxPrice !== null
@@ -46,13 +46,13 @@ export default function ComparisonFilters({
   return (
     <section
       aria-label="Sort and Filter Options"
-      className="rounded-3xl border border-white/12 bg-[#141414] p-5 text-white"
+      className="rounded-3xl border border-white/12 bg-[#17263B] p-5 text-white"
     >
       {/* Top Row: Sort Pills & Count */}
       <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-400 mr-1">
-            <ArrowUpDown className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300 mr-1">
+            <ArrowUpDown className="h-3.5 w-3.5 text-[#20C997]" aria-hidden="true" />
             Sort By
           </span>
           {SORT_OPTIONS.map((opt) => (
@@ -62,8 +62,8 @@ export default function ComparisonFilters({
               onClick={() => onSortChange(opt.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 sortBy === opt.id
-                  ? 'bg-[#FF572F] text-white shadow-sm shadow-[#FF572F]/30'
-                  : 'bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[#2563EB] text-white shadow-sm shadow-[#2563EB]/30'
+                  : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
               {opt.label}
@@ -72,7 +72,7 @@ export default function ComparisonFilters({
         </div>
 
         <div className="flex items-center justify-between gap-3 lg:justify-end">
-          <span className="text-xs font-medium text-neutral-400">
+          <span className="text-xs font-medium text-slate-300">
             Showing <strong className="text-white">{resultCount}</strong> demonstration{' '}
             {resultCount === 1 ? 'option' : 'options'}
           </span>
@@ -80,7 +80,7 @@ export default function ComparisonFilters({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-neutral-200 transition-colors hover:border-[#FF572F] hover:text-[#FF572F] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-200 transition-colors hover:border-[#2563EB] hover:text-[#20C997] cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               Reset Filters
@@ -96,9 +96,9 @@ export default function ComparisonFilters({
           <div className="flex items-center justify-between gap-2 text-xs">
             <label
               htmlFor="filter-max-price"
-              className="inline-flex items-center gap-1.5 font-semibold text-neutral-300"
+              className="inline-flex items-center gap-1.5 font-semibold text-slate-200"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF572F]" aria-hidden="true" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#20C997]" aria-hidden="true" />
               Max Illustrative Price
             </label>
             <span className="font-display font-bold text-white">
@@ -115,9 +115,9 @@ export default function ComparisonFilters({
             onChange={(e) =>
               onFilterChange({ ...filters, maxPrice: Number(e.target.value) })
             }
-            className="mt-2.5 h-2 w-full cursor-pointer appearance-none rounded-lg bg-white/15 accent-[#FF572F]"
+            className="mt-2.5 h-2 w-full cursor-pointer appearance-none rounded-lg bg-white/15 accent-[#2563EB]"
           />
-          <div className="mt-1 flex justify-between text-[10px] text-neutral-500">
+          <div className="mt-1 flex justify-between text-[10px] text-slate-400">
             <span>&#8377;{sliderMin}</span>
             <span>&#8377;{sliderMax}</span>
           </div>
@@ -125,7 +125,7 @@ export default function ComparisonFilters({
 
         {/* Delivery Time Filter */}
         <div>
-          <span className="block text-xs font-semibold text-neutral-300">
+          <span className="block text-xs font-semibold text-slate-200">
             Delivery Time
           </span>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -138,8 +138,8 @@ export default function ComparisonFilters({
                 }
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   filters.maxDeliveryDays === opt.id
-                    ? 'bg-white text-[#0B0B0B]'
-                    : 'bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#101C2C]'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -150,7 +150,7 @@ export default function ComparisonFilters({
 
         {/* Prepaid / COD Filter */}
         <div>
-          <span className="block text-xs font-semibold text-neutral-300">
+          <span className="block text-xs font-semibold text-slate-200">
             Payment Availability
           </span>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -163,8 +163,8 @@ export default function ComparisonFilters({
                 }
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   filters.paymentFilter === opt.id
-                    ? 'bg-white text-[#0B0B0B]'
-                    : 'bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#101C2C]'
+                    : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {opt.label}

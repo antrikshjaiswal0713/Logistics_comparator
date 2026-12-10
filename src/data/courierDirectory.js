@@ -3,7 +3,7 @@
  *
  * IMPORTANT:
  * - Displaying a company name does not indicate a partnership, commercial agreement,
- *   or connected API integration with RatePulse.
+ *   or connected API integration with Shipora.
  * - Live quotations and serviceability require authorized agreements and carrier APIs.
  */
 
@@ -11,7 +11,7 @@ export const INTEGRATION_STATUS_LABEL =
   'Industry Network – Integration Not Yet Available';
 
 export const INDUSTRY_DIRECTORY_NOTICE =
-  'Company names are displayed for industry identification. Availability of courier services, live quotations and integrations depends on actual agreements, authorized API access and shipment serviceability.';
+  'Company names are displayed for industry identification. Live rates, serviceability, and integrations depend on authorized provider access and availability.';
 
 export const DOMESTIC_ECOMMERCE_COURIERS = [
   {

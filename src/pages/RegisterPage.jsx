@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -10,25 +10,34 @@ import {
   ArrowRight,
   Info,
   AlertCircle,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import BrandLogo from '../components/layout/BrandLogo';
 import { validateRegisterForm } from '../utils/authValidation';
-import { supabaseConfig } from '../services/supabaseClient';
+import { useAuth } from '../context/AuthContext';
+
+const INITIAL_FORM = {
+  fullName: '',
+  email: '',
+  mobile: '',
+  password: '',
+  confirmPassword: '',
+};
 
 export default function RegisterPage() {
-  const [form, setForm] = useState({
-    fullName: '',
-    email: '',
-    mobile: '',
-    password: '',
-    confirmPassword: '',
-  });
+  const navigate = useNavigate();
+  const { signUp, isConfigured, configError } = useAuth();
+
+  const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [confirmationEmail, setConfirmationEmail] = useState('');
 
   const handleChange = (field) => (e) => {
     let val = e.target.value;
@@ -39,12 +48,14 @@ export default function RegisterPage() {
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
-    setStatusMessage('');
+    setErrorMessage('');
+    setConfirmationEmail('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setStatusMessage('');
+    setErrorMessage('');
+    setConfirmationEmail('');
 
     const validation = validateRegisterForm(form);
     if (!validation.isValid) {
@@ -53,50 +64,103 @@ export default function RegisterPage() {
     }
 
     setErrors({});
-    if (!supabaseConfig.isConfigured) {
-      setStatusMessage(
-        'Registration is not yet connected. Configure Supabase environment keys (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) to enable account creation.'
-      );
+    if (!isConfigured) {
+      setErrorMessage(configError);
       return;
     }
 
-    setStatusMessage(
-      'Supabase environment variables are present, and account signup will be wired to the backend authentication service.'
-    );
+    setIsSubmitting(true);
+    const { requiresEmailConfirmation, error } = await signUp({
+      fullName: form.fullName,
+      email: form.email,
+      mobile: form.mobile,
+      password: form.password,
+    });
+    setIsSubmitting(false);
+
+    if (error) {
+      setErrorMessage(error);
+      return;
+    }
+
+    if (requiresEmailConfirmation) {
+      const registeredEmail = form.email.trim();
+      setForm(INITIAL_FORM);
+      setConfirmationEmail(registeredEmail);
+      return;
+    }
+
+    navigate('/', { replace: true });
   };
 
   const inputClass = (hasError) =>
-    `w-full rounded-xl border bg-neutral-50/80 py-2.5 pl-10 pr-10 text-sm font-medium text-[#0B0B0B] placeholder:text-neutral-400 transition-all focus:bg-white focus:outline-none focus:ring-4 ${
+    `w-full rounded-xl border bg-slate-50/80 py-2.5 pl-10 pr-10 text-sm font-medium text-[#101C2C] placeholder:text-slate-400 transition-all focus:bg-white focus:outline-none focus:ring-4 ${
       hasError
         ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-        : 'border-neutral-200 hover:border-neutral-300 focus:border-[#FF572F] focus:ring-[#FF572F]/15'
+        : 'border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]/15'
     }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0B0B0B] text-white">
+    <div className="flex min-h-screen flex-col bg-[#101C2C] text-white">
       <Navbar />
 
-      <main className="flex flex-1 items-center justify-center px-4 pt-28 pb-16 sm:px-6">
-        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-white p-6 text-[#0B0B0B] shadow-2xl shadow-black/60 sm:p-8">
-          <div className="flex flex-col items-center text-center">
-            <Link to="/" aria-label="RatePulse Home">
-              <BrandLogo dark />
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 pt-28 pb-16 sm:px-6">
+        <div
+          className="pointer-events-none absolute -top-20 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-[#20C997]/15 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/20 bg-white p-6 text-[#101C2C] shadow-2xl shadow-[#101C2C]/60 sm:p-8">
+          <div
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#2563EB] via-[#20C997] to-[#FF8A24]"
+            aria-hidden="true"
+          />
+          <div className="flex flex-col items-center pt-1 text-center">
+            <Link to="/" aria-label="Shipora Home">
+              <BrandLogo dark size="auth" />
             </Link>
-            <h1 className="font-display mt-5 text-2xl font-extrabold tracking-tight text-[#0B0B0B]">
-              Create Your Account
+            <h1 className="font-display mt-5 text-2xl font-extrabold tracking-tight text-[#101C2C]">
+              Create Your Shipora Account
             </h1>
-            <p className="mt-1.5 text-sm text-neutral-500">
-              Set up a RatePulse seller profile for upcoming saved rate comparisons.
+            <p className="mt-1.5 text-sm text-slate-500">
+              Register with your email and password to create a Shipora account.
             </p>
           </div>
 
-          {!supabaseConfig.isConfigured && (
-            <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-neutral-200 bg-[#F3F3F3] p-3.5 text-xs leading-relaxed text-neutral-700">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FF572F]" aria-hidden="true" />
-              <span>
-                Account creation is prepared for Supabase Auth and is not yet connected.
-                All form validations below are active.
-              </span>
+          {!isConfigured && (
+            <div
+              role="note"
+              className="mt-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <span>{configError}</span>
+            </div>
+          )}
+
+          {confirmationEmail && (
+            <div
+              role="status"
+              className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-900"
+            >
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-bold text-emerald-950">Check your inbox to verify</p>
+                  <p className="mt-1">
+                    We sent a confirmation link to{' '}
+                    <strong className="font-semibold">{confirmationEmail}</strong>. Please
+                    confirm your email address before signing in.
+                  </p>
+                  <Link
+                    to="/login"
+                    className="mt-2 inline-block font-bold text-[#2563EB] hover:underline"
+                  >
+                    Go to Login &rarr;
+                  </Link>
+                </div>
+              </div>
             </div>
           )}
 
@@ -230,7 +294,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-500 transition-colors hover:text-[#0B0B0B] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-500 transition-colors hover:text-[#101C2C] cursor-pointer"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -279,7 +343,7 @@ export default function RegisterPage() {
                   aria-label={
                     showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
                   }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-500 transition-colors hover:text-[#0B0B0B] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-500 transition-colors hover:text-[#101C2C] cursor-pointer"
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -295,31 +359,41 @@ export default function RegisterPage() {
               )}
             </div>
 
-            {statusMessage && (
+            {errorMessage && (
               <div
-                role="status"
-                className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-medium leading-relaxed text-amber-900"
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium leading-relaxed text-red-800"
               >
                 <AlertCircle
-                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
                   aria-hidden="true"
                 />
-                <span>{statusMessage}</span>
+                <span>{errorMessage}</span>
               </div>
             )}
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FF572F] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#FF572F]/25 transition-all hover:bg-[#E54822] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B0B0B] cursor-pointer"
+              disabled={isSubmitting}
+              className="shipora-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#2563EB]/25 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#101C2C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
             >
-              Create Account
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Creating Account...
+                </>
+              ) : (
+                <>
+                  Create Account
+                  <ArrowRight className="shipora-btn-arrow h-4 w-4" aria-hidden="true" />
+                </>
+              )}
             </button>
           </form>
 
-          <p className="mt-6 border-t border-neutral-100 pt-5 text-center text-sm text-neutral-600">
+          <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
             Already have an account?{' '}
-            <Link to="/login" className="font-bold text-[#FF572F] hover:underline">
+            <Link to="/login" className="font-bold text-[#2563EB] hover:underline">
               Login
             </Link>
           </p>

@@ -58,6 +58,21 @@ describe('weightCalculator', () => {
     expect(invalid.errors.widthCm).toBeTruthy();
     expect(invalid.errors.heightCm).toBeTruthy();
     expect(invalid.errors.paymentMode).toBeTruthy();
+
+    const belowMin = validateShipmentInput({
+      pickupPin: '110001',
+      deliveryPin: '400001',
+      weightKg: '0.01',
+      lengthCm: '0.5',
+      widthCm: '0.5',
+      heightCm: '0.5',
+      paymentMode: PAYMENT_MODES.PREPAID,
+    });
+    expect(belowMin.isValid).toBe(false);
+    expect(belowMin.errors.weightKg).toBeTruthy();
+    expect(belowMin.errors.lengthCm).toBeTruthy();
+    expect(belowMin.errors.widthCm).toBeTruthy();
+    expect(belowMin.errors.heightCm).toBeTruthy();
   });
 
   it('builds a complete shipment summary with billing basis', () => {

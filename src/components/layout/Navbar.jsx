@@ -1,21 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ArrowUpRight, LogIn } from 'lucide-react';
+import { Menu, X, ArrowUpRight, LogIn, LogOut, Loader2, AlertCircle } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { useActiveSection } from '../../hooks/useActiveSection';
+import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
   { label: 'Home', type: 'home', path: '/' },
   { label: 'Compare Rates', type: 'route', path: '/compare' },
   { label: 'How It Works', type: 'section', sectionId: 'how-it-works' },
-  { label: 'Courier Partners', type: 'section', sectionId: 'courier-partners' },
-  { label: 'About Us', type: 'section', sectionId: 'about-us' },
+  { label: 'Courier Companies', type: 'section', sectionId: 'courier-companies' },
+  { label: 'About Us', type: 'route', path: '/about' },
 ];
 
 export default function Navbar({ onFocusCalculator }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, profile, isAuthenticated, signOut, authNotice, clearAuthNotice } = useAuth();
+  const { activeSectionId, lockToSection } = useActiveSection({
+    pathname: location.pathname,
+    hash: location.hash,
+    navHeightOffset: 88,
+  });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -39,6 +48,7 @@ export default function Navbar({ onFocusCalculator }) {
     e.preventDefault();
     setMobileOpen(false);
     if (location.pathname === '/') {
+      lockToSection('hero');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (location.hash) {
         navigate('/', { replace: true });
@@ -51,10 +61,12 @@ export default function Navbar({ onFocusCalculator }) {
   const handleSectionClick = (e, sectionId) => {
     e.preventDefault();
     setMobileOpen(false);
-    if (location.pathname === '/') {
-      const target = document.getElementById(sectionId);
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const localTarget = document.getElementById(sectionId);
+    if (localTarget) {
+      lockToSection(sectionId);
+      localTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (location.pathname === '/' && location.hash !== `#${sectionId}`) {
+        navigate(`/#${sectionId}`);
       }
     } else {
       navigate(`/#${sectionId}`);
@@ -80,44 +92,78 @@ export default function Navbar({ onFocusCalculator }) {
     }
   };
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    await signOut();
+    setIsLoggingOut(false);
+    setMobileOpen(false);
+  };
+
   const isActiveRoute = (item) => {
-    if (item.type === 'home') return location.pathname === '/' && !location.hash;
+    if (location.pathname === '/') {
+      if (item.type === 'home') return activeSectionId === 'hero';
+      if (item.type === 'section') return activeSectionId === item.sectionId;
+      if (item.path === '/about') return activeSectionId === 'about-us';
+      return false;
+    }
+    if (location.pathname === '/about') {
+      if (item.type === 'section' && item.sectionId === 'how-it-works') {
+        return activeSectionId === 'how-it-works';
+      }
+      if (item.path === '/about') {
+        return activeSectionId !== 'how-it-works';
+      }
+      return false;
+    }
     if (item.type === 'route') return location.pathname === item.path;
-    return location.pathname === '/' && location.hash === `#${item.sectionId}`;
+    return false;
   };
 
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled || location.pathname !== '/'
-          ? 'border-b border-white/10 bg-[#0B0B0B]/95 backdrop-blur-md'
-          : 'bg-gradient-to-b from-[#0B0B0B]/88 to-transparent'
+          ? 'border-b border-white/10 bg-[#101C2C]/95 backdrop-blur-md'
+          : 'bg-gradient-to-b from-[#101C2C]/90 to-transparent'
       }`}
     >
       <nav
         aria-label="Primary Navigation"
-        className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8"
+        className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8"
       >
         <Link
           to="/"
           onClick={handleHomeClick}
-          className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F]"
-          aria-label="RatePulse Home"
+          className="shrink-0 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          aria-label="Shipora Home"
         >
-          <BrandLogo />
+          <BrandLogo size="nav" />
         </Link>
 
         {/* Desktop Links */}
         <div className="hidden items-center gap-7 lg:flex">
           {NAV_ITEMS.map((item) => {
             const active = isActiveRoute(item);
-            const linkClass = `text-sm font-medium transition-colors focus:outline-none focus-visible:text-[#FF572F] ${
-              active ? 'text-[#FF572F]' : 'text-neutral-300 hover:text-white'
+            const ariaCurrent = active
+              ? item.type === 'section'
+                ? 'location'
+                : 'page'
+              : undefined;
+            const linkClass = `relative py-1 text-sm font-medium transition-colors duration-200 focus:outline-none focus-visible:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#101C2C] rounded-sm after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-[#2563EB] after:transition-all after:duration-250 after:ease-out motion-reduce:after:transition-none ${
+              active
+                ? 'text-white font-semibold after:opacity-100 after:scale-x-100'
+                : 'text-slate-300 hover:text-white after:opacity-0 after:scale-x-0 hover:after:opacity-100 hover:after:scale-x-100'
             }`;
 
             if (item.type === 'home') {
               return (
-                <a key={item.label} href="/" onClick={handleHomeClick} className={linkClass}>
+                <a
+                  key={item.label}
+                  href="/"
+                  onClick={handleHomeClick}
+                  aria-current={ariaCurrent}
+                  className={linkClass}
+                >
                   {item.label}
                 </a>
               );
@@ -125,7 +171,12 @@ export default function Navbar({ onFocusCalculator }) {
 
             if (item.type === 'route') {
               return (
-                <Link key={item.label} to={item.path} className={linkClass}>
+                <Link
+                  key={item.label}
+                  to={item.path}
+                  aria-current={ariaCurrent}
+                  className={linkClass}
+                >
                   {item.label}
                 </Link>
               );
@@ -136,6 +187,7 @@ export default function Navbar({ onFocusCalculator }) {
                 key={item.label}
                 href={`/#${item.sectionId}`}
                 onClick={(e) => handleSectionClick(e, item.sectionId)}
+                aria-current={ariaCurrent}
                 className={linkClass}
               >
                 {item.label}
@@ -146,24 +198,49 @@ export default function Navbar({ onFocusCalculator }) {
 
         {/* Desktop Auth / Primary Actions */}
         <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            to="/login"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] ${
-              location.pathname === '/login'
-                ? 'border-[#FF572F] bg-[#FF572F]/15 text-white'
-                : 'border-white/15 text-neutral-200 hover:border-white/35 hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            Login
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <span
+                title={user?.email || 'Signed in'}
+                className="inline-flex max-w-[180px] items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-200"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#20C997]" aria-hidden="true" />
+                <span className="truncate">{profile?.full_name || user?.email || 'Account'}</span>
+              </span>
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="shipora-btn-secondary inline-flex items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-slate-200 hover:border-[#2563EB]/70 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#101C2C] disabled:opacity-60 cursor-pointer"
+              >
+                {isLoggingOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="shipora-btn-icon h-4 w-4" aria-hidden="true" />
+                )}
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className={`shipora-btn-secondary inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:ring-offset-[#101C2C] ${
+                location.pathname === '/login'
+                  ? 'border-[#2563EB] bg-[#2563EB]/20 text-white'
+                  : 'border-white/20 text-slate-200 hover:border-[#2563EB]/70 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <LogIn className="shipora-btn-icon h-4 w-4" aria-hidden="true" />
+              Login
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleGetStarted}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FF572F] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#FF572F]/25 transition-all hover:bg-[#E54822] hover:shadow-[#FF572F]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+            className="shipora-btn-primary inline-flex items-center gap-1.5 rounded-full bg-[#2563EB] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#2563EB]/25 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#101C2C] cursor-pointer"
           >
             Get Started
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowUpRight className="shipora-btn-arrow h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -174,7 +251,7 @@ export default function Navbar({ onFocusCalculator }) {
           aria-expanded={mobileOpen}
           aria-controls="mobile-navigation-drawer"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 p-2.5 text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF572F] lg:hidden cursor-pointer"
+          className="inline-flex shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 p-2.5 text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] lg:hidden cursor-pointer"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -184,15 +261,20 @@ export default function Navbar({ onFocusCalculator }) {
       {mobileOpen && (
         <div
           id="mobile-navigation-drawer"
-          className="border-t border-white/10 bg-[#0B0B0B]/98 px-4 pb-6 pt-4 backdrop-blur-xl lg:hidden"
+          className="border-t border-white/10 bg-[#101C2C]/98 px-4 pb-6 pt-4 backdrop-blur-xl lg:hidden"
         >
           <div className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
               const active = isActiveRoute(item);
-              const mobileLinkClass = `rounded-xl px-3 py-2.5 text-base font-medium transition-colors ${
+              const ariaCurrent = active
+                ? item.type === 'section'
+                  ? 'location'
+                  : 'page'
+                : undefined;
+              const mobileLinkClass = `rounded-xl px-3 py-2.5 text-base font-medium transition-colors duration-200 ${
                 active
-                  ? 'bg-white/10 text-[#FF572F]'
-                  : 'text-neutral-200 hover:bg-white/5 hover:text-white'
+                  ? 'bg-[#2563EB]/20 text-white border-l-2 border-[#2563EB]'
+                  : 'text-slate-200 hover:bg-white/5 hover:text-white'
               }`;
 
               if (item.type === 'home') {
@@ -201,6 +283,7 @@ export default function Navbar({ onFocusCalculator }) {
                     key={item.label}
                     href="/"
                     onClick={handleHomeClick}
+                    aria-current={ariaCurrent}
                     className={mobileLinkClass}
                   >
                     {item.label}
@@ -214,6 +297,7 @@ export default function Navbar({ onFocusCalculator }) {
                     key={item.label}
                     to={item.path}
                     onClick={() => setMobileOpen(false)}
+                    aria-current={ariaCurrent}
                     className={mobileLinkClass}
                   >
                     {item.label}
@@ -226,6 +310,7 @@ export default function Navbar({ onFocusCalculator }) {
                   key={item.label}
                   href={`/#${item.sectionId}`}
                   onClick={(e) => handleSectionClick(e, item.sectionId)}
+                  aria-current={ariaCurrent}
                   className={mobileLinkClass}
                 >
                   {item.label}
@@ -233,22 +318,65 @@ export default function Navbar({ onFocusCalculator }) {
               );
             })}
           </div>
+          {isAuthenticated && user?.email && (
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#20C997]" aria-hidden="true" />
+              <span className="truncate">{user.email}</span>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-            <Link
-              to="/login"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-            >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              Login
-            </Link>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="shipora-btn-secondary inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:border-[#2563EB]/70 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:opacity-60 cursor-pointer"
+              >
+                {isLoggingOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="shipora-btn-icon h-4 w-4" aria-hidden="true" />
+                )}
+                Logout
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setMobileOpen(false)}
+                className="shipora-btn-secondary inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:border-[#2563EB]/70 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              >
+                <LogIn className="shipora-btn-icon h-4 w-4" aria-hidden="true" />
+                Login
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleGetStarted}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FF572F] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#E54822] cursor-pointer"
+              className="shipora-btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
             >
               Get Started
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowUpRight className="shipora-btn-arrow h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+      {isAuthenticated && authNotice && (
+        <div
+          role="status"
+          className="border-t border-amber-400/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-100 sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>{authNotice}</span>
+            </span>
+            <button
+              type="button"
+              onClick={clearAuthNotice}
+              aria-label="Dismiss notice"
+              className="rounded p-1 text-amber-200 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

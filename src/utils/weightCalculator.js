@@ -87,6 +87,8 @@ export function validateShipmentInput(form) {
 
   if (form.weightKg === '' || !Number.isFinite(weight) || weight <= 0) {
     errors.weightKg = 'Weight must be greater than 0 kg.';
+  } else if (weight < VALIDATION_LIMITS.MIN_WEIGHT_KG) {
+    errors.weightKg = `Weight must be at least ${VALIDATION_LIMITS.MIN_WEIGHT_KG} kg.`;
   } else if (weight > VALIDATION_LIMITS.MAX_WEIGHT_KG) {
     errors.weightKg = `Weight cannot exceed ${VALIDATION_LIMITS.MAX_WEIGHT_KG} kg.`;
   }
@@ -100,6 +102,8 @@ export function validateShipmentInput(form) {
   for (const [key, val, label] of dimensionFields) {
     if (form[key] === '' || !Number.isFinite(val) || val <= 0) {
       errors[key] = `${label} must be a positive number (cm).`;
+    } else if (val < VALIDATION_LIMITS.MIN_DIMENSION_CM) {
+      errors[key] = `${label} must be at least ${VALIDATION_LIMITS.MIN_DIMENSION_CM} cm.`;
     } else if (val > VALIDATION_LIMITS.MAX_DIMENSION_CM) {
       errors[key] = `${label} cannot exceed ${VALIDATION_LIMITS.MAX_DIMENSION_CM} cm.`;
     }

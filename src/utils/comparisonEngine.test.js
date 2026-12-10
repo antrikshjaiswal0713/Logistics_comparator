@@ -131,4 +131,25 @@ describe('comparisonEngine', () => {
     });
     expect(customUnconfirmed.results).toEqual([]);
   });
+
+  it('handles empty/missing shipment safely and marks unavailable COD options without badges', () => {
+    const empty = compareCouriers({ shipment: null });
+    expect(empty.results).toEqual([]);
+    expect(empty.priceBounds).toEqual({ min: 0, max: 0 });
+    expect(empty.categoryWinners).toEqual({
+      cheapestId: null,
+      fastestId: null,
+      bestValueId: null,
+    });
+
+    const codResults = compareCouriers({
+      shipment: { ...sampleShipment, paymentMode: PAYMENT_MODES.COD },
+      sortBy: 'best_value',
+    });
+    const unavailable = codResults.results.filter((r) => !r.availableForMode);
+    expect(unavailable.length).toBe(1);
+    expect(unavailable[0].id).toBe('demo-courier-d');
+    expect(unavailable[0].badges).toEqual([]);
+    expect(codResults.results.every((r) => r.isDemonstration)).toBe(true);
+  });
 });
