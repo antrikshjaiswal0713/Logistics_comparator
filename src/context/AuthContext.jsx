@@ -10,7 +10,7 @@ import {
   resetPasswordWithSupabase,
   signOutWithSupabase,
 } from '../services/authService';
-import { ensureUserProfile } from '../services/profileService';
+import { ensureUserProfile, updateUserProfile } from '../services/profileService';
 
 const AuthContext = createContext(null);
 
@@ -169,6 +169,18 @@ export function AuthProvider({ children, client = supabase }) {
     return res.profile;
   };
 
+  const updateProfile = async ({ fullName, phone }) => {
+    if (!client || !session?.user) {
+      return { profile: null, error: 'You must be signed in to update your profile.' };
+    }
+    const res = await updateUserProfile(client, session.user, { fullName, phone });
+    if (res.profile) {
+      setProfile(res.profile);
+      setAuthNotice('');
+    }
+    return res;
+  };
+
   const value = useMemo(
     () => ({
       user: session?.user ?? null,
@@ -181,6 +193,7 @@ export function AuthProvider({ children, client = supabase }) {
       authNotice,
       clearAuthNotice: () => setAuthNotice(''),
       refreshProfile,
+      updateProfile,
       signUp,
       signIn,
       resetPassword,

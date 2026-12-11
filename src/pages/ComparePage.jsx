@@ -17,6 +17,7 @@ import ComparisonFilters from '../components/comparison/ComparisonFilters';
 import ComparisonCard from '../components/comparison/ComparisonCard';
 import { DEMO_COURIER_RECORDS, DEMONSTRATION_NOTICE } from '../data/demoCourierData';
 import { compareCouriers } from '../utils/comparisonEngine';
+import { filterAndSortSavedCourierResults } from '../components/dashboard/shipmentHistoryUiHelpers';
 import {
   PAYMENT_MODES,
   SHIPPING_PREFERENCES,
@@ -75,6 +76,12 @@ export default function ComparePage() {
   const [courierRecords, setCourierRecords] = useState(
     () => location.state?.couriers || DEMO_COURIER_RECORDS
   );
+  const [savedCourierResults, setSavedCourierResults] = useState(() =>
+    Array.isArray(location.state?.savedCourierResults) &&
+    location.state.savedCourierResults.length > 0
+      ? location.state.savedCourierResults
+      : null
+  );
   const [sortBy, setSortBy] = useState('recommended');
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [isEditing, setIsEditing] = useState(false);
@@ -83,6 +90,7 @@ export default function ComparePage() {
   useEffect(() => {
     if (location.state?.openCalculator) {
       setActiveShipment(null);
+      setSavedCourierResults(null);
       setIsEditing(false);
     }
   }, [location.key, location.state?.openCalculator]);
@@ -142,6 +150,16 @@ export default function ComparePage() {
 
   const { comparison, engineError } = useMemo(() => {
     try {
+      if (Array.isArray(savedCourierResults) && savedCourierResults.length > 0) {
+        return {
+          comparison: filterAndSortSavedCourierResults(
+            savedCourierResults,
+            sortBy,
+            filters
+          ),
+          engineError: '',
+        };
+      }
       return {
         comparison: compareCouriers({
           shipment: activeShipment,
@@ -162,7 +180,7 @@ export default function ComparePage() {
           err?.message || 'Unable to compute comparison options for this shipment.',
       };
     }
-  }, [activeShipment, courierRecords, sortBy, filters]);
+  }, [activeShipment, courierRecords, savedCourierResults, sortBy, filters]);
 
   const handleFocusCalculator = () => {
     if (activeShipment && !isEditing) {
@@ -180,6 +198,7 @@ export default function ComparePage() {
   const handleComparisonReady = (shipment, couriers) => {
     setIsRefreshing(true);
     setActiveShipment(shipment);
+    setSavedCourierResults(null);
     if (Array.isArray(couriers) && couriers.length > 0) {
       setCourierRecords(couriers);
     }
@@ -209,6 +228,7 @@ export default function ComparePage() {
   };
 
   const handleShowAllDomestic = () => {
+    setSavedCourierResults(null);
     if (activeShipment) {
       const updated = {
         ...activeShipment,
@@ -272,6 +292,9 @@ export default function ComparePage() {
               <div className="lg:col-span-6">
                 <ShipmentCalculator
                   pickupInputRef={pickupInputRef}
+                  initialShipment={
+                    location.state?.openCalculator ? location.state?.shipment || null : null
+                  }
                   serviceParam={rawServiceParam}
                   onServicePreferenceChange={handleServicePreferenceChange}
                   onComparisonReady={handleComparisonReady}

@@ -155,3 +155,63 @@ export async function ensureUserProfile(client, user, overrides = {}) {
   clientMap.set(user.id, syncPromise);
   return syncPromise;
 }
+
+/**
+ * Safely update only full_name and phone on the authenticated user's public.profiles row.
+ * Scopes the update strictly to user.id (enforced alongside RLS auth.uid() = id),
+ * preserves email/id/created_at as read-only, and inserts the row via ensureUserProfile
+ * if no profile row exists yet.
+ */
+export async function updateUserProfile(client, user, { fullName, phone }) {
+  if (!client || !user?.id) {
+    return { profile: null, error: 'You must be signed in to update your profile.' };
+  }
+
+  const normalizedName = String(fullName ?? '').trim();
+  const normalizedPhone = String(phone ?? '').replace(/\D/g, '').trim() || null;
+
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .update({
+        full_name: normalizedName || null,
+        phone: normalizedPhone,
+      })
+      .eq('id', user.id)
+      .select('id, full_name, email, phone, created_at, updated_at')
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingProfilesTableError(error)) {
+        return {
+          profile: null,
+          error: 'Profiles table is unavailable. Please verify your Supabase profiles migration.',
+          tableMissing: true,
+        };
+      }
+      return { profile: null, error: formatProfileError(error) };
+    }
+
+    if (!data) {
+      const ensured = await ensureUserProfile(client, user, {
+        fullName: normalizedName,
+        phone: normalizedPhone,
+      });
+      if (ensured.tableMissing) {
+        return {
+          profile: null,
+          error: 'Profiles table is unavailable. Please verify your Supabase profiles migration.',
+          tableMissing: true,
+        };
+      }
+      if (ensured.error) {
+        return { profile: null, error: ensured.error };
+      }
+      return { profile: ensured.profile, error: null };
+    }
+
+    return { profile: data, error: null };
+  } catch (err) {
+    return { profile: null, error: formatProfileError(err) };
+  }
+}

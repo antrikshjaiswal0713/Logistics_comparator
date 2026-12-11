@@ -4,6 +4,7 @@ import {
   formatProfileError,
   getUserProfile,
   ensureUserProfile,
+  updateUserProfile,
 } from './profileService';
 
 describe('profileService', () => {
@@ -191,5 +192,135 @@ describe('profileService', () => {
     expect(res.profile).toBeNull();
     expect(res.created).toBe(false);
     expect(res.error).toContain('Permission denied');
+  });
+
+  it('updates only full_name and phone scoped strictly to authenticated user id', async () => {
+    const updatedRow = {
+      id: 'user-uuid-123',
+      full_name: 'Aarav Updated',
+      email: 'seller@shipora.in',
+      phone: '8888777766',
+      created_at: '2026-12-10T10:00:00Z',
+      updated_at: '2026-12-11T12:00:00Z',
+    };
+
+    const maybeSingleMock = vi.fn().mockResolvedValue({ data: updatedRow, error: null });
+    const selectMock = vi.fn(() => ({ maybeSingle: maybeSingleMock }));
+    const eqMock = vi.fn(() => ({ select: selectMock }));
+    const updateMock = vi.fn(() => ({ eq: eqMock }));
+
+    const mockClient = {
+      from: vi.fn(() => ({
+        update: updateMock,
+      })),
+    };
+
+    const res = await updateUserProfile(mockClient, sampleUser, {
+      fullName: '  Aarav Updated  ',
+      phone: '8888777766',
+      email: 'attacker@evil.com',
+      id: 'other-user-id',
+    });
+
+    expect(mockClient.from).toHaveBeenCalledWith('profiles');
+    expect(updateMock).toHaveBeenCalledWith({
+      full_name: 'Aarav Updated',
+      phone: '8888777766',
+    });
+    expect(eqMock).toHaveBeenCalledWith('id', 'user-uuid-123');
+    expect(res).toEqual({ profile: updatedRow, error: null });
+  });
+
+  it('creates missing profile row safely when update finds no existing row', async () => {
+    const insertedRow = {
+      id: 'user-uuid-123',
+      full_name: 'New Seller',
+      email: 'seller@shipora.in',
+      phone: '7777666655',
+    };
+
+    const insertMock = vi.fn(() => ({
+      select: vi.fn(() => ({
+        single: vi.fn().mockResolvedValue({ data: insertedRow, error: null }),
+      })),
+    }));
+
+    const mockClient = {
+      from: vi.fn(() => ({
+        update: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            select: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+            })),
+          })),
+        })),
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          })),
+        })),
+        insert: insertMock,
+      })),
+    };
+
+    const res = await updateUserProfile(mockClient, sampleUser, {
+      fullName: 'New Seller',
+      phone: '7777666655',
+    });
+
+    expect(insertMock).toHaveBeenCalledWith({
+      id: 'user-uuid-123',
+      full_name: 'New Seller',
+      email: 'seller@shipora.in',
+      phone: '7777666655',
+    });
+    expect(res).toEqual({ profile: insertedRow, error: null });
+  });
+
+  it('handles unauthenticated, RLS, and missing-table errors on updateUserProfile', async () => {
+    const unauth = await updateUserProfile(null, null, { fullName: 'Test', phone: '9876543210' });
+    expect(unauth.error).toContain('signed in');
+
+    const mockRlsClient = {
+      from: vi.fn(() => ({
+        update: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            select: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: null,
+                error: { code: '42501', message: 'permission denied for table profiles' },
+              }),
+            })),
+          })),
+        })),
+      })),
+    };
+    const rlsRes = await updateUserProfile(mockRlsClient, sampleUser, {
+      fullName: 'Aarav',
+      phone: '9876543210',
+    });
+    expect(rlsRes.profile).toBeNull();
+    expect(rlsRes.error).toContain('Permission denied');
+
+    const mockMissingTableClient = {
+      from: vi.fn(() => ({
+        update: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            select: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: null,
+                error: { code: 'PGRST205', message: 'Could not find the table' },
+              }),
+            })),
+          })),
+        })),
+      })),
+    };
+    const missingRes = await updateUserProfile(mockMissingTableClient, sampleUser, {
+      fullName: 'Aarav',
+      phone: '9876543210',
+    });
+    expect(missingRes.tableMissing).toBe(true);
+    expect(missingRes.error).toContain('Profiles table is unavailable');
   });
 });

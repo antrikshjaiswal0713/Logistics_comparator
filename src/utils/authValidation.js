@@ -6,6 +6,25 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
 
+function getFullNameError(fullName) {
+  const trimmedName = String(fullName ?? '').trim();
+  if (!trimmedName || trimmedName.length < 2) {
+    return 'Enter your full name (at least 2 characters).';
+  }
+  return '';
+}
+
+function getIndianMobileError(phone, requiredMessage = 'Mobile number is required.') {
+  const cleanedPhone = String(phone ?? '').replace(/\D/g, '');
+  if (!cleanedPhone) {
+    return requiredMessage;
+  }
+  if (!INDIAN_MOBILE_REGEX.test(cleanedPhone)) {
+    return 'Enter a valid 10-digit Indian mobile number (starting with 6–9).';
+  }
+  return '';
+}
+
 export function validateLoginForm({ email, password }) {
   const errors = {};
   const trimmedEmail = String(email ?? '').trim();
@@ -36,12 +55,11 @@ export function validateRegisterForm({
   confirmPassword,
 }) {
   const errors = {};
-  const trimmedName = String(fullName ?? '').trim();
   const trimmedEmail = String(email ?? '').trim();
-  const cleanedMobile = String(mobile ?? '').replace(/\D/g, '');
 
-  if (!trimmedName || trimmedName.length < 2) {
-    errors.fullName = 'Enter your full name (at least 2 characters).';
+  const fullNameError = getFullNameError(fullName);
+  if (fullNameError) {
+    errors.fullName = fullNameError;
   }
 
   if (!trimmedEmail) {
@@ -50,10 +68,9 @@ export function validateRegisterForm({
     errors.email = 'Enter a valid email address.';
   }
 
-  if (!cleanedMobile) {
-    errors.mobile = 'Mobile number is required.';
-  } else if (!INDIAN_MOBILE_REGEX.test(cleanedMobile)) {
-    errors.mobile = 'Enter a valid 10-digit Indian mobile number (starting with 6–9).';
+  const mobileError = getIndianMobileError(mobile, 'Mobile number is required.');
+  if (mobileError) {
+    errors.mobile = mobileError;
   }
 
   if (!password) {
@@ -66,6 +83,25 @@ export function validateRegisterForm({
     errors.confirmPassword = 'Confirm your password.';
   } else if (password !== confirmPassword) {
     errors.confirmPassword = 'Passwords do not match.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export function validateProfileForm({ fullName, phone }) {
+  const errors = {};
+
+  const fullNameError = getFullNameError(fullName);
+  if (fullNameError) {
+    errors.fullName = fullNameError;
+  }
+
+  const phoneError = getIndianMobileError(phone, 'Phone number is required.');
+  if (phoneError) {
+    errors.phone = phoneError;
   }
 
   return {

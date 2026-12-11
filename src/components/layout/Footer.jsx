@@ -145,6 +145,11 @@ export default function Footer() {
                     </li>
                   )}
                   <li>
+                    <Link to="/dashboard" className={linkClass}>
+                      Dashboard
+                    </Link>
+                  </li>
+                  <li>
                     <button
                       type="button"
                       onClick={() => signOut()}

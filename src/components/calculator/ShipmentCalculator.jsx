@@ -28,6 +28,13 @@ import {
   validateShipmentInput,
 } from '../../utils/weightCalculator';
 import { prepareShipmentComparison } from '../../services/comparisonApi';
+import { saveShipmentCalculation } from '../../services/shipmentHistoryService';
+import { supabase } from '../../lib/supabaseClient';
+import { useAuth } from '../../context/AuthContext';
+import {
+  getOrCreateCalculationAttemptId,
+  persistShipmentCalculationSafely,
+} from './shipmentSubmissionHelpers';
 
 const INITIAL_FORM = {
   pickupPin: '',
@@ -60,7 +67,10 @@ export default function ShipmentCalculator({
   onServicePreferenceChange,
 }) {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
   const prevServiceParamRef = useRef(serviceParam);
+  const submitLockRef = useRef(false);
+  const pendingCalculationRef = useRef({ signature: '', id: '' });
   const [form, setForm] = useState(() => {
     const resolved = resolveServiceParam(serviceParam);
     if (initialShipment) {
@@ -103,6 +113,7 @@ export default function ShipmentCalculator({
     });
     setErrors({});
     setSubmitError('');
+    pendingCalculationRef.current = { signature: '', id: '' };
   }, [initialShipment]);
 
   useEffect(() => {
@@ -189,6 +200,7 @@ export default function ShipmentCalculator({
     setErrors({});
     setSubmitError('');
     setShowRuleInfo(false);
+    pendingCalculationRef.current = { signature: '', id: '' };
     try {
       sessionStorage.removeItem('shipora_last_shipment');
       sessionStorage.removeItem('ratepulse_last_shipment');
@@ -200,6 +212,7 @@ export default function ShipmentCalculator({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     setSubmitError('');
 
     const validation = validateShipmentInput(form);
@@ -209,7 +222,13 @@ export default function ShipmentCalculator({
     }
 
     setErrors({});
+    submitLockRef.current = true;
     setIsSubmitting(true);
+    const clientCalculationId = getOrCreateCalculationAttemptId(
+      pendingCalculationRef,
+      form
+    );
+
     try {
       const response = await prepareShipmentComparison(form);
       try {
@@ -220,6 +239,19 @@ export default function ShipmentCalculator({
       } catch {
         // ignore storage errors
       }
+
+      // Save completed calculation asynchronously for authenticated users without blocking results
+      void persistShipmentCalculationSafely({
+        isAuthenticated,
+        user,
+        client: supabase,
+        shipment: response.shipment,
+        couriers: response.couriers,
+        clientCalculationId,
+        source: response.source || 'demonstration',
+        saveFn: saveShipmentCalculation,
+      });
+
       if (onComparisonReady) {
         onComparisonReady(response.shipment, response.couriers);
       } else {
@@ -235,6 +267,7 @@ export default function ShipmentCalculator({
         err?.message || 'Unable to process shipment details. Please try again.'
       );
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };

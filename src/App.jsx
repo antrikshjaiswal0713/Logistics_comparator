@@ -2,9 +2,11 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import GuestOnlyRoute from './components/auth/GuestOnlyRoute';
+import ProtectedRoute from './components/auth/ProtectedRoute';
 import HomePage from './pages/HomePage';
 import AboutPage from './pages/AboutPage';
 import ComparePage from './pages/ComparePage';
+import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import LegalPage from './pages/LegalPage';
@@ -15,6 +17,7 @@ const ROUTE_TITLES = {
   '/': 'Shipora — Ship Smarter. Deliver Better.',
   '/about': 'About Us | Shipora',
   '/compare': 'Compare Courier Rates | Shipora',
+  '/dashboard': 'Dashboard | Shipora',
   '/login': 'Login | Shipora',
   '/register': 'Create Account | Shipora',
   '/privacy': 'Privacy Policy | Shipora',
@@ -47,6 +50,14 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/compare" element={<ComparePage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/login"
             element={

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ArrowUpRight, LogIn, LogOut, Loader2, AlertCircle } from 'lucide-react';
+import { Menu, X, ArrowUpRight, LogIn, LogOut, Loader2, AlertCircle, LayoutDashboard } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { useActiveSection } from '../../hooks/useActiveSection';
 import { useAuth } from '../../context/AuthContext';
@@ -200,13 +200,20 @@ export default function Navbar({ onFocusCalculator }) {
         <div className="hidden items-center gap-3 lg:flex">
           {isAuthenticated ? (
             <>
-              <span
-                title={user?.email || 'Signed in'}
-                className="inline-flex max-w-[180px] items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-slate-200"
+              <Link
+                to="/dashboard"
+                title={`Open Dashboard (${user?.email || 'Signed in'})`}
+                aria-label="Open User Dashboard"
+                className={`inline-flex max-w-[190px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                  location.pathname === '/dashboard'
+                    ? 'border-[#2563EB] bg-[#2563EB]/20 text-white'
+                    : 'border-white/15 bg-white/5 text-slate-200 hover:border-[#2563EB]/70 hover:bg-white/10 hover:text-white'
+                }`}
               >
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#20C997]" aria-hidden="true" />
-                <span className="truncate">{profile?.full_name || user?.email || 'Account'}</span>
-              </span>
+                <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
+                <span className="truncate">{profile?.full_name || user?.email || 'Dashboard'}</span>
+              </Link>
               <button
                 type="button"
                 disabled={isLoggingOut}
@@ -318,11 +325,21 @@ export default function Navbar({ onFocusCalculator }) {
               );
             })}
           </div>
-          {isAuthenticated && user?.email && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-slate-200">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[#20C997]" aria-hidden="true" />
-              <span className="truncate">{user.email}</span>
-            </div>
+          {isAuthenticated && (
+            <Link
+              to="/dashboard"
+              onClick={() => setMobileOpen(false)}
+              className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#2563EB]/60 hover:bg-white/10 hover:text-white"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#20C997]" aria-hidden="true" />
+                <span className="truncate">{profile?.full_name || user?.email || 'Dashboard'}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-[#20C997]">
+                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                Dashboard
+              </span>
+            </Link>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
             {isAuthenticated ? (
