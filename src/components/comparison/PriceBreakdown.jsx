@@ -2,7 +2,10 @@ import React from 'react';
 import { Info } from 'lucide-react';
 
 function formatInr(amount) {
-  return `₹${Number(amount).toFixed(2)}`;
+  if (amount === null || amount === undefined || amount === '') return 'Not provided';
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return 'Not provided';
+  return `₹${num.toFixed(2)}`;
 }
 
 export default function PriceBreakdown({ breakdown }) {
@@ -40,7 +43,11 @@ export default function PriceBreakdown({ breakdown }) {
         <div className="flex items-center justify-between">
           <dt>
             COD charge{' '}
-            {breakdown.codCharge > 0 ? '(applicable for COD)' : '(not applicable)'}
+            {breakdown.codCharge > 0
+              ? '(applicable for COD)'
+              : breakdown.codCharge === 0
+                ? '(not applicable)'
+                : '(not specified)'}
           </dt>
           <dd className="font-semibold text-white">
             {formatInr(breakdown.codCharge)}

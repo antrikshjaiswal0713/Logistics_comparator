@@ -78,9 +78,19 @@ export function filterAndSortSavedCourierResults(
     };
   }
 
+  const compareNullable = (a, b) => {
+    const aValid = a !== null && a !== undefined && Number.isFinite(Number(a));
+    const bValid = b !== null && b !== undefined && Number.isFinite(Number(b));
+    if (aValid && bValid) return Number(a) - Number(b);
+    if (aValid) return -1;
+    if (bValid) return 1;
+    return 0;
+  };
+
   const prices = savedResults
-    .map((item) => Number(item.totalCost))
-    .filter((p) => Number.isFinite(p));
+    .map((item) => item.totalCost)
+    .filter((p) => p !== null && p !== undefined && Number.isFinite(Number(p)))
+    .map(Number);
   const priceBounds =
     prices.length > 0
       ? { min: Math.floor(Math.min(...prices)), max: Math.ceil(Math.max(...prices)) }
@@ -99,18 +109,19 @@ export function filterAndSortSavedCourierResults(
       : null;
 
   const filtered = savedResults.filter((item) => {
-    if (paymentFilter === PAYMENT_MODES.COD && !item.codSupported) {
+    if (paymentFilter === PAYMENT_MODES.COD && item.codSupported !== true) {
       return false;
     }
-    if (maxPrice !== null && Number.isFinite(maxPrice) && Number(item.totalCost) > maxPrice) {
-      return false;
+    if (maxPrice !== null && Number.isFinite(maxPrice)) {
+      if (item.totalCost === null || item.totalCost === undefined || Number(item.totalCost) > maxPrice) {
+        return false;
+      }
     }
-    if (
-      maxDeliveryDays !== null &&
-      Number.isFinite(maxDeliveryDays) &&
-      Number(item.maxDays) > maxDeliveryDays
-    ) {
-      return false;
+    if (maxDeliveryDays !== null && Number.isFinite(maxDeliveryDays)) {
+      const upperDays = item.maxDays ?? item.minDays ?? item.avgDays;
+      if (upperDays === null || upperDays === undefined || Number(upperDays) > maxDeliveryDays) {
+        return false;
+      }
     }
     return true;
   });
@@ -121,15 +132,15 @@ export function filterAndSortSavedCourierResults(
     if (aAvail !== bAvail) return aAvail ? -1 : 1;
 
     if (sortBy === 'cheapest') {
-      return Number(a.totalCost) - Number(b.totalCost);
+      return compareNullable(a.totalCost, b.totalCost);
     }
     if (sortBy === 'fastest') {
-      return Number(a.avgDays) - Number(b.avgDays) || Number(a.totalCost) - Number(b.totalCost);
+      return compareNullable(a.avgDays, b.avgDays) || compareNullable(a.totalCost, b.totalCost);
     }
     if (sortBy === 'best_value') {
-      return Number(a.valueScore) - Number(b.valueScore);
+      return compareNullable(a.valueScore, b.valueScore) || compareNullable(a.totalCost, b.totalCost);
     }
-    return Number(a.recommendedRank ?? 99) - Number(b.recommendedRank ?? 99);
+    return compareNullable(a.recommendedRank ?? 99, b.recommendedRank ?? 99);
   });
 
   return {

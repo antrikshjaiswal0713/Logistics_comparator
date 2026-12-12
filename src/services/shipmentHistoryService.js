@@ -67,38 +67,48 @@ function normalizeTimestamp(value) {
   return parsed.toISOString();
 }
 
+function toFiniteNumberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
 function cloneEvaluatedCourier(item) {
+  const totalCost = toFiniteNumberOrNull(item.totalCost);
+  const totalPrice = toFiniteNumberOrNull(item.totalPrice) ?? totalCost;
   const breakdown = item.breakdown
     ? {
-        baseShippingCharge: Number(item.breakdown.baseShippingCharge),
-        fuelSurcharge: Number(item.breakdown.fuelSurcharge),
-        fuelSurchargePct: Number(item.breakdown.fuelSurchargePct ?? 0),
-        codCharge: Number(item.breakdown.codCharge ?? 0),
-        otherSurcharges: Number(item.breakdown.otherSurcharges ?? 0),
-        gstAmount: Number(item.breakdown.gstAmount ?? 0),
-        gstPct: Number(item.breakdown.gstPct ?? 0),
-        totalCost: Number(item.breakdown.totalCost ?? item.totalCost),
+        baseShippingCharge: toFiniteNumberOrNull(item.breakdown.baseShippingCharge),
+        fuelSurcharge: toFiniteNumberOrNull(item.breakdown.fuelSurcharge),
+        fuelSurchargePct: toFiniteNumberOrNull(item.breakdown.fuelSurchargePct),
+        codCharge: toFiniteNumberOrNull(item.breakdown.codCharge),
+        otherSurcharges: toFiniteNumberOrNull(item.breakdown.otherSurcharges),
+        gstAmount: toFiniteNumberOrNull(item.breakdown.gstAmount),
+        gstPct: toFiniteNumberOrNull(item.breakdown.gstPct),
+        totalCost: toFiniteNumberOrNull(item.breakdown.totalCost) ?? totalCost,
       }
     : null;
 
   return {
     id: item.id,
     name: item.name,
-    shippingMode: item.shippingMode,
-    serviceLabel: item.serviceLabel,
-    notes: item.notes,
+    shippingMode: item.shippingMode ?? null,
+    serviceLabel: item.serviceLabel ?? null,
+    notes: item.notes ?? '',
     isDemonstration: Boolean(item.isDemonstration),
-    chargeableWeightKg: Number(item.chargeableWeightKg),
+    source: item.source ?? (item.isDemonstration === false ? null : 'demonstration'),
+    chargeableWeightKg: toFiniteNumberOrNull(item.chargeableWeightKg),
     effectivePaymentMode: item.effectivePaymentMode,
-    codSupported: Boolean(item.codSupported),
+    codSupported:
+      item.codSupported === true ? true : item.codSupported === false ? false : null,
     availableForMode: item.availableForMode !== false,
-    minDays: Number(item.minDays),
-    maxDays: Number(item.maxDays),
-    avgDays: Number(item.avgDays),
-    recommendedRank: Number(item.recommendedRank ?? 99),
-    valueScore: Number(item.valueScore ?? 0),
-    totalCost: Number(item.totalCost),
-    totalPrice: Number(item.totalPrice ?? item.totalCost),
+    minDays: toFiniteNumberOrNull(item.minDays),
+    maxDays: toFiniteNumberOrNull(item.maxDays),
+    avgDays: toFiniteNumberOrNull(item.avgDays),
+    recommendedRank: toFiniteNumberOrNull(item.recommendedRank) ?? 99,
+    valueScore: toFiniteNumberOrNull(item.valueScore),
+    totalCost,
+    totalPrice,
     breakdown,
     badges: Array.isArray(item.badges) ? [...item.badges] : [],
   };
@@ -110,10 +120,14 @@ function normalizeEvaluatedCouriers(shipment, couriers = []) {
   }
 
   const alreadyEvaluated = couriers.every(
-    (item) => item && typeof item === 'object' && item.breakdown && typeof item.totalCost === 'number'
+    (item) =>
+      item &&
+      typeof item === 'object' &&
+      ('breakdown' in item || 'totalCost' in item) &&
+      typeof item.baseChargeFirstHalfKg !== 'number'
   );
 
-  if (alreadyEvaluated) {
+  if (alreadyEvaluated && couriers.every((item) => Array.isArray(item.badges))) {
     return couriers.map(cloneEvaluatedCourier);
   }
 
