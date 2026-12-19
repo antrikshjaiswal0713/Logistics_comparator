@@ -5,7 +5,7 @@ Shipora is an independent courier rate comparison platform designed to help Indi
 
 The goal is to bring courier comparison into one simple platform, helping users understand shipping costs, compare available services, and manage their shipment calculations.
 
-> **Project Status:** Under active development. Live courier API integrations and Google OAuth configuration are not yet complete.
+> **Project Status:** Under active development. Email/password authentication and Google OAuth sign-in (currently in Testing mode for approved test users) are live. Courier comparison currently uses demonstration data until live courier API integrations are configured.
 
 ---
 
@@ -27,11 +27,12 @@ The goal is to bring courier comparison into one simple platform, helping users 
 **Note:** Current comparison results use clearly identified demonstration data. Real-time courier rates will become available after authorized provider API integrations are completed.
 
 ### 3. User Authentication
-- Email and password registration.
-- Email and password login.
+- Email and password registration and login.
 - Password recovery.
-- Supabase-powered authentication.
-- Google Sign-In / Sign-Up implementation in progress, pending provider configuration and deployment.
+- Google OAuth sign-in / sign-up (Continue with Google) is implemented, and live Google sign-in has been successfully tested.
+- Supabase-powered authentication and user profile management.
+
+**Note on Google OAuth:** Google OAuth is currently in **Testing** mode. Only Google accounts added as test users can sign in with Google until the app's publishing and verification requirements are addressed.
 
 ### 4. User Dashboard
 - Personal dashboard.
@@ -220,7 +221,7 @@ Courier provider credentials will be stored securely on the backend rather than 
 | Provider-neutral comparison architecture | Implemented |
 | Backend rate limiting | Implemented in source |
 | Partial provider failure handling | Implemented in source |
-| Google OAuth | Implemented locally; configuration pending |
+| Google OAuth | Implemented & tested live (Testing mode) |
 | Live courier API integrations | Planned |
 | Real-time courier rate comparison | Planned |
 | Production courier integrations | Planned |
