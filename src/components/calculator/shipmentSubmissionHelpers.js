@@ -77,3 +77,89 @@ export async function persistShipmentCalculationSafely({
     return { record: null, created: false, error: null };
   }
 }
+
+/**
+ * Derive rate-limit UI notice state from an error response without hardcoding retry durations.
+ */
+export function buildRateLimitStateFromError(error) {
+  if (
+    !error ||
+    (error.code !== 'RATE_LIMIT_EXCEEDED' &&
+      error.code !== 'RATE_LIMITED' &&
+      error.statusCode !== 429)
+  ) {
+    return null;
+  }
+
+  const retryAfterSeconds =
+    typeof error.retryAfterSeconds === 'number' &&
+    Number.isSafeInteger(error.retryAfterSeconds) &&
+    error.retryAfterSeconds > 0
+      ? error.retryAfterSeconds
+      : null;
+
+  const limit =
+    typeof error.limit === 'number' &&
+    Number.isSafeInteger(error.limit) &&
+    error.limit >= 1
+      ? error.limit
+      : null;
+
+  return {
+    active: true,
+    retryAfterSeconds,
+    remainingSeconds: retryAfterSeconds ?? 0,
+    limit,
+    readyToRetry: retryAfterSeconds === null,
+  };
+}
+
+/**
+ * Only completed comparisons with non-empty couriers and non-error status may be persisted.
+ */
+export function shouldPersistComparisonResponse(response) {
+  return Boolean(
+    response &&
+      response.status !== 'error' &&
+      Array.isArray(response.couriers) &&
+      response.couriers.length > 0
+  );
+}
+
+/**
+ * Build non-ticking screen-reader announcement text for 429 rate-limit states so
+ * announcements fire only on initial limit or expiry, never every second.
+ */
+export function buildRateLimitAnnouncement(rateLimitState, fallbackMessage = '') {
+  if (!rateLimitState?.active) return '';
+
+  if (rateLimitState.remainingSeconds > 0) {
+    const initialSeconds = rateLimitState.retryAfterSeconds ?? rateLimitState.remainingSeconds;
+    const waitUnit = initialSeconds === 1 ? 'second' : 'seconds';
+    return `Comparison request limit reached. You have reached the live comparison request limit${
+      rateLimitState.limit ? ` (${rateLimitState.limit} requests per window)` : ''
+    }. Please wait ${initialSeconds} ${waitUnit} before trying again.`;
+  }
+
+  if (rateLimitState.retryAfterSeconds !== null) {
+    return 'The wait period has ended. You can retry your rate comparison now.';
+  }
+
+  return `Comparison request limit reached. ${
+    fallbackMessage || 'Please wait a moment and try again.'
+  }`;
+}
+
+/**
+ * Clear an expired rate-limit alert when form validation fails, while keeping active waits intact.
+ */
+export function resolveRateLimitStateOnValidationFailure(rateLimitState) {
+  if (!rateLimitState) return null;
+  if (
+    typeof rateLimitState.remainingSeconds === 'number' &&
+    rateLimitState.remainingSeconds > 0
+  ) {
+    return rateLimitState;
+  }
+  return null;
+}

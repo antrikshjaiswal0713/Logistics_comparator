@@ -30,6 +30,8 @@ export default function ComparisonFilters({
   onResetFilters,
   priceBounds,
   resultCount,
+  isLive = false,
+  isPartialLive = false,
 }) {
   const sliderMin = Math.max(1, priceBounds.min || 1);
   const sliderMax = Math.max(sliderMin + 50, priceBounds.max || 500);
@@ -73,7 +75,8 @@ export default function ComparisonFilters({
 
         <div className="flex items-center justify-between gap-3 lg:justify-end">
           <span className="text-xs font-medium text-slate-300">
-            Showing <strong className="text-white">{resultCount}</strong> demonstration{' '}
+            Showing <strong className="text-white">{resultCount}</strong>{' '}
+            {isLive ? (isPartialLive ? 'partial live' : 'live') : 'demonstration'}{' '}
             {resultCount === 1 ? 'option' : 'options'}
           </span>
           {hasActiveFilters && (
@@ -99,7 +102,7 @@ export default function ComparisonFilters({
               className="inline-flex items-center gap-1.5 font-semibold text-slate-200"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#20C997]" aria-hidden="true" />
-              Max Illustrative Price
+              {isLive ? 'Max Price' : 'Max Illustrative Price'}
             </label>
             <span className="font-display font-bold text-white">
               {filters.maxPrice !== '' ? `Up to ₹${activeMaxPrice}` : 'Any'}

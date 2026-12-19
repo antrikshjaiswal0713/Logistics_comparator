@@ -10,8 +10,12 @@ import { validateShipmentInput } from '../../utils/weightCalculator';
 import ShipmentCalculator from './ShipmentCalculator';
 import {
   buildFormAttemptSignature,
+  buildRateLimitAnnouncement,
+  buildRateLimitStateFromError,
   getOrCreateCalculationAttemptId,
   persistShipmentCalculationSafely,
+  resolveRateLimitStateOnValidationFailure,
+  shouldPersistComparisonResponse,
 } from './shipmentSubmissionHelpers';
 
 describe('ShipmentCalculator Phase 2 automatic calculation saving', () => {
@@ -164,5 +168,210 @@ describe('ShipmentCalculator Phase 2 automatic calculation saving', () => {
     expect(cheapest.results.length).toBeGreaterThan(0);
     expect(fastest.results.length).toBeGreaterThan(0);
     expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('never marks 503 demonstration fallback results as live in shipment history', async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      text: async () =>
+        JSON.stringify({
+          status: 'unavailable',
+          code: 'LIVE_PROVIDER_NOT_CONFIGURED',
+          source: 'unconfigured',
+          message: 'Live courier comparison is not yet available.',
+          quotes: [],
+        }),
+    });
+
+    const response = await prepareShipmentComparison(validForm, {
+      isAuthenticated: true,
+      session: { access_token: 'mock-jwt' },
+      config: {
+        url: 'https://mock-project.supabase.co',
+        publishableKey: 'sb_publishable_mock_key',
+        isConfigured: true,
+      },
+      fetchFn,
+    });
+
+    const saveFn = vi.fn().mockResolvedValue({
+      record: { id: 'db-row-503' },
+      created: true,
+      error: null,
+    });
+    const mockClient = { from: vi.fn() };
+    const user = { id: 'user-uuid-123', email: 'seller@shipora.in' };
+
+    const comparisonSource =
+      response.isLive === true && response.source === 'live'
+        ? 'live'
+        : 'demonstration';
+
+    await persistShipmentCalculationSafely({
+      isAuthenticated: true,
+      user,
+      client: mockClient,
+      shipment: response.shipment,
+      couriers: response.couriers,
+      clientCalculationId: 'calc-503-1',
+      source: comparisonSource,
+      saveFn,
+    });
+
+    expect(response.status).toBe('unavailable');
+    expect(response.isLive).toBe(false);
+    expect(response.source).toBe('demonstration');
+    expect(saveFn).toHaveBeenCalledWith(mockClient, user, {
+      shipment: response.shipment,
+      couriers: DEMO_COURIER_RECORDS,
+      clientCalculationId: 'calc-503-1',
+      source: 'demonstration',
+    });
+  });
+
+  it('derives 429 rate-limit wait state from backend retryAfterSeconds and prevents saving failed 429 or 503 RATE_LIMIT_UNAVAILABLE responses', async () => {
+    const rateLimitedRes = await prepareShipmentComparison(validForm, {
+      isAuthenticated: true,
+      session: { access_token: 'mock-jwt' },
+      config: {
+        url: 'https://mock-project.supabase.co',
+        publishableKey: 'sb_publishable_mock_key',
+        isConfigured: true,
+      },
+      fetchFn: vi.fn().mockResolvedValue({
+        ok: false,
+        status: 429,
+        headers: { get: () => '27' },
+        text: async () =>
+          JSON.stringify({
+            status: 'error',
+            code: 'RATE_LIMIT_EXCEEDED',
+            limit: 10,
+            retryAfterSeconds: 27,
+          }),
+      }),
+    });
+
+    expect(shouldPersistComparisonResponse(rateLimitedRes)).toBe(false);
+    expect(buildRateLimitStateFromError(rateLimitedRes.error)).toEqual({
+      active: true,
+      retryAfterSeconds: 27,
+      remainingSeconds: 27,
+      limit: 10,
+      readyToRetry: false,
+    });
+
+    expect(
+      buildRateLimitStateFromError({
+        code: 'RATE_LIMIT_EXCEEDED',
+        statusCode: 429,
+        retryAfterSeconds: null,
+        limit: null,
+      })
+    ).toEqual({
+      active: true,
+      retryAfterSeconds: null,
+      remainingSeconds: 0,
+      limit: null,
+      readyToRetry: true,
+    });
+
+    const unavailableRes = await prepareShipmentComparison(validForm, {
+      isAuthenticated: true,
+      session: { access_token: 'mock-jwt' },
+      config: {
+        url: 'https://mock-project.supabase.co',
+        publishableKey: 'sb_publishable_mock_key',
+        isConfigured: true,
+      },
+      fetchFn: vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        text: async () =>
+          JSON.stringify({
+            status: 'unavailable',
+            code: 'RATE_LIMIT_UNAVAILABLE',
+            source: 'none',
+            quotes: [],
+          }),
+      }),
+    });
+
+    expect(shouldPersistComparisonResponse(unavailableRes)).toBe(false);
+    expect(buildRateLimitStateFromError(unavailableRes.error)).toBeNull();
+  });
+
+  it('keeps screen-reader rate-limit announcements constant across countdown ticks and announces completion once', () => {
+    const initialTick = {
+      active: true,
+      retryAfterSeconds: 27,
+      remainingSeconds: 27,
+      limit: 10,
+      readyToRetry: false,
+    };
+    const laterTick = {
+      ...initialTick,
+      remainingSeconds: 14,
+    };
+    const completed = {
+      ...initialTick,
+      remainingSeconds: 0,
+      readyToRetry: true,
+    };
+
+    const initialAnnouncement = buildRateLimitAnnouncement(initialTick);
+    const laterAnnouncement = buildRateLimitAnnouncement(laterTick);
+
+    expect(initialAnnouncement).toContain('27 seconds');
+    expect(laterAnnouncement).toBe(initialAnnouncement);
+
+    const completionAnnouncement = buildRateLimitAnnouncement(completed);
+    expect(completionAnnouncement).toBe(
+      'The wait period has ended. You can retry your rate comparison now.'
+    );
+    expect(completionAnnouncement).not.toBe(initialAnnouncement);
+
+    const missingRetryAnnouncement = buildRateLimitAnnouncement(
+      {
+        active: true,
+        retryAfterSeconds: null,
+        remainingSeconds: 0,
+        limit: null,
+        readyToRetry: true,
+      },
+      'Please wait a moment and try again.'
+    );
+    expect(missingRetryAnnouncement).toContain('Comparison request limit reached.');
+    expect(missingRetryAnnouncement).toContain('Please wait a moment and try again.');
+  });
+
+  it('clears an expired rate-limit alert on validation failure while preserving an active wait', () => {
+    const activeWait = {
+      active: true,
+      retryAfterSeconds: 20,
+      remainingSeconds: 12,
+      limit: 10,
+      readyToRetry: false,
+    };
+    expect(resolveRateLimitStateOnValidationFailure(activeWait)).toBe(activeWait);
+
+    const expiredWait = {
+      active: true,
+      retryAfterSeconds: 20,
+      remainingSeconds: 0,
+      limit: 10,
+      readyToRetry: true,
+    };
+    expect(resolveRateLimitStateOnValidationFailure(expiredWait)).toBeNull();
+
+    const missingDurationWait = {
+      active: true,
+      retryAfterSeconds: null,
+      remainingSeconds: 0,
+      limit: null,
+      readyToRetry: true,
+    };
+    expect(resolveRateLimitStateOnValidationFailure(missingDurationWait)).toBeNull();
   });
 });

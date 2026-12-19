@@ -13,6 +13,7 @@ import {
   Sparkles,
   Loader2,
   AlertCircle,
+  Clock,
 } from 'lucide-react';
 import {
   DEFAULT_VOLUMETRIC_DIVISOR,
@@ -32,8 +33,12 @@ import { saveShipmentCalculation } from '../../services/shipmentHistoryService';
 import { supabase } from '../../lib/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import {
+  buildRateLimitAnnouncement,
+  buildRateLimitStateFromError,
   getOrCreateCalculationAttemptId,
   persistShipmentCalculationSafely,
+  resolveRateLimitStateOnValidationFailure,
+  shouldPersistComparisonResponse,
 } from './shipmentSubmissionHelpers';
 
 const INITIAL_FORM = {
@@ -67,7 +72,7 @@ export default function ShipmentCalculator({
   onServicePreferenceChange,
 }) {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const { user, session, isAuthenticated } = useAuth();
   const prevServiceParamRef = useRef(serviceParam);
   const submitLockRef = useRef(false);
   const pendingCalculationRef = useRef({ signature: '', id: '' });
@@ -97,6 +102,7 @@ export default function ShipmentCalculator({
   const [showRuleInfo, setShowRuleInfo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [rateLimitState, setRateLimitState] = useState(null);
 
   useEffect(() => {
     if (!initialShipment) return;
@@ -113,6 +119,7 @@ export default function ShipmentCalculator({
     });
     setErrors({});
     setSubmitError('');
+    setRateLimitState(null);
     pendingCalculationRef.current = { signature: '', id: '' };
   }, [initialShipment]);
 
@@ -132,6 +139,22 @@ export default function ShipmentCalculator({
         : prev
     );
   }, [serviceParam]);
+
+  useEffect(() => {
+    if (!rateLimitState || rateLimitState.remainingSeconds <= 0) return undefined;
+    const timerId = setTimeout(() => {
+      setRateLimitState((prev) => {
+        if (!prev) return null;
+        const nextRemaining = Math.max(0, prev.remainingSeconds - 1);
+        return {
+          ...prev,
+          remainingSeconds: nextRemaining,
+          readyToRetry: nextRemaining === 0,
+        };
+      });
+    }, 1000);
+    return () => clearTimeout(timerId);
+  }, [rateLimitState]);
 
   const liveVolumetricWeight = useMemo(
     () =>
@@ -188,6 +211,7 @@ export default function ShipmentCalculator({
     }));
     setErrors({});
     setSubmitError('');
+    setRateLimitState(null);
   };
 
   const handleReset = () => {
@@ -199,6 +223,7 @@ export default function ShipmentCalculator({
     });
     setErrors({});
     setSubmitError('');
+    setRateLimitState(null);
     setShowRuleInfo(false);
     pendingCalculationRef.current = { signature: '', id: '' };
     try {
@@ -213,15 +238,18 @@ export default function ShipmentCalculator({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitLockRef.current) return;
+    if (rateLimitState?.remainingSeconds > 0) return;
     setSubmitError('');
 
     const validation = validateShipmentInput(form);
     if (!validation.isValid) {
       setErrors(validation.errors);
+      setRateLimitState((prev) => resolveRateLimitStateOnValidationFailure(prev));
       return;
     }
 
     setErrors({});
+    setRateLimitState(null);
     submitLockRef.current = true;
     setIsSubmitting(true);
     const clientCalculationId = getOrCreateCalculationAttemptId(
@@ -230,7 +258,35 @@ export default function ShipmentCalculator({
     );
 
     try {
-      const response = await prepareShipmentComparison(form);
+      const response = await prepareShipmentComparison(form, {
+        isAuthenticated,
+        session,
+        client: supabase,
+      });
+
+      if (response.status === 'error') {
+        if (
+          response.error?.fieldErrors &&
+          typeof response.error.fieldErrors === 'object'
+        ) {
+          setErrors((prev) => ({ ...prev, ...response.error.fieldErrors }));
+        }
+        setRateLimitState(buildRateLimitStateFromError(response.error));
+        setSubmitError(
+          response.error?.message ||
+            'Unable to process shipment details. Please try again.'
+        );
+        return;
+      }
+
+      const comparisonSource =
+        response.isLive === true &&
+        response.source === 'live' &&
+        Array.isArray(response.couriers) &&
+        response.couriers.length > 0
+          ? 'live'
+          : 'demonstration';
+
       try {
         sessionStorage.setItem(
           'shipora_last_shipment',
@@ -241,24 +297,27 @@ export default function ShipmentCalculator({
       }
 
       // Save completed calculation asynchronously for authenticated users without blocking results
-      void persistShipmentCalculationSafely({
-        isAuthenticated,
-        user,
-        client: supabase,
-        shipment: response.shipment,
-        couriers: response.couriers,
-        clientCalculationId,
-        source: response.source || 'demonstration',
-        saveFn: saveShipmentCalculation,
-      });
+      if (shouldPersistComparisonResponse(response)) {
+        void persistShipmentCalculationSafely({
+          isAuthenticated,
+          user,
+          client: supabase,
+          shipment: response.shipment,
+          couriers: response.couriers,
+          clientCalculationId,
+          source: comparisonSource,
+          saveFn: saveShipmentCalculation,
+        });
+      }
 
       if (onComparisonReady) {
-        onComparisonReady(response.shipment, response.couriers);
+        onComparisonReady(response.shipment, response.couriers, response.liveStatus);
       } else {
         navigate(`/compare?service=${response.shipment.shippingPreference}`, {
           state: {
             shipment: response.shipment,
             couriers: response.couriers,
+            liveStatus: response.liveStatus,
           },
         });
       }
@@ -652,26 +711,75 @@ export default function ShipmentCalculator({
           )}
         </div>
 
-        {submitError && (
+        {rateLimitState?.active ? (
+          <div
+            data-testid="rate-limit-alert"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs font-medium text-amber-950"
+          >
+            <div
+              role="alert"
+              aria-live="polite"
+              data-testid="rate-limit-announcement"
+              className="sr-only"
+            >
+              {buildRateLimitAnnouncement(rateLimitState, submitError)}
+            </div>
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#FF8A24]" aria-hidden="true" />
+            <div className="min-w-0 space-y-1" aria-hidden="true">
+              <p className="font-semibold text-[#101C2C]">
+                Comparison request limit reached
+              </p>
+              <p aria-live="off" data-testid="rate-limit-countdown">
+                {rateLimitState.remainingSeconds > 0
+                  ? `You have reached the live comparison request limit${
+                      rateLimitState.limit
+                        ? ` (${rateLimitState.limit} requests per window)`
+                        : ''
+                    }. Please wait ${rateLimitState.remainingSeconds} ${
+                      rateLimitState.remainingSeconds === 1 ? 'second' : 'seconds'
+                    } before trying again.`
+                  : rateLimitState.retryAfterSeconds !== null
+                    ? 'The wait period has ended. You can retry your rate comparison now.'
+                    : submitError}
+              </p>
+            </div>
+          </div>
+        ) : submitError ? (
           <div
             role="alert"
+            data-testid="submit-error-alert"
             className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {submitError}
+            <span>{submitError}</span>
           </div>
-        )}
+        ) : null}
 
         {/* Primary CTA */}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || rateLimitState?.remainingSeconds > 0}
+          aria-label={
+            rateLimitState?.remainingSeconds > 0
+              ? 'Rate comparison temporarily paused while waiting for rate-limit cooldown'
+              : undefined
+          }
           className="shipora-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#2563EB]/30 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#101C2C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
         >
           {isSubmitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               COMPARING SHIPPING RATES...
+            </>
+          ) : rateLimitState?.remainingSeconds > 0 ? (
+            <>
+              <Clock className="h-4 w-4" aria-hidden="true" />
+              RETRY AVAILABLE IN {rateLimitState.remainingSeconds}S
+            </>
+          ) : rateLimitState?.active && rateLimitState.readyToRetry ? (
+            <>
+              RETRY COMPARISON
+              <ArrowRight className="shipora-btn-arrow h-4 w-4" aria-hidden="true" />
             </>
           ) : (
             <>

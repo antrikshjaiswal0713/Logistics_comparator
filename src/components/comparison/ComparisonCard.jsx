@@ -239,7 +239,16 @@ export default function ComparisonCard({ courier }) {
         </div>
       </div>
 
-      {showDetails && hasBreakdown && <PriceBreakdown breakdown={courier.breakdown} />}
+      {showDetails && hasBreakdown && (
+        <PriceBreakdown
+          breakdown={courier.breakdown}
+          isLive={
+            courier.verifiedLive === true &&
+            courier.isDemonstration === false &&
+            courier.source === 'live'
+          }
+        />
+      )}
     </article>
   );
 }
