@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { consumePostAuthRedirect } from '../../services/authService';
 import Navbar from '../layout/Navbar';
 import Footer from '../layout/Footer';
 
@@ -29,7 +30,8 @@ export default function GuestOnlyRoute({ children }) {
   }
 
   if (isAuthenticated) {
-    const destination = location.state?.from || '/';
+    const destination =
+      location.state?.from || consumePostAuthRedirect() || '/';
     return <Navigate to={destination} replace />;
   }
 

@@ -32,7 +32,12 @@ function formatCreatedDate(dateString) {
 
 export function getInitialProfileFormValues(profile, user) {
   return {
-    fullName: String(profile?.full_name ?? user?.user_metadata?.full_name ?? ''),
+    fullName: String(
+      profile?.full_name ??
+        user?.user_metadata?.full_name ??
+        user?.user_metadata?.name ??
+        ''
+    ),
     phone: String(profile?.phone ?? user?.user_metadata?.mobile ?? '').replace(/\D/g, '').slice(0, 10),
   };
 }

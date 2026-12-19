@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Eye,
@@ -14,14 +14,21 @@ import {
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import BrandLogo from '../components/layout/BrandLogo';
+import GoogleAuthButton from '../components/auth/GoogleAuthButton';
 import { validateLoginForm } from '../utils/authValidation';
 import { useAuth } from '../context/AuthContext';
+import {
+  buildUrlWithoutOAuthErrors,
+  consumePostAuthRedirect,
+  extractOAuthCallbackError,
+} from '../services/authService';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const {
     signIn,
+    signInWithGoogle,
     resetPassword,
     isConfigured,
     configError,
@@ -37,9 +44,26 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(() =>
+    extractOAuthCallbackError(location.search, location.hash)
+  );
   const [successMessage, setSuccessMessage] = useState('');
+  const googleAuthLockRef = useRef(false);
+
+  useEffect(() => {
+    const callbackError = extractOAuthCallbackError(location.search, location.hash);
+    if (!callbackError) return;
+
+    setErrorMessage(callbackError);
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const cleanedUrl = buildUrlWithoutOAuthErrors(window.location.href);
+      if (cleanedUrl) {
+        window.history.replaceState(window.history.state, '', cleanedUrl);
+      }
+    }
+  }, [location.search, location.hash]);
 
   const handleChange = (field) => (e) => {
     const value = field === 'rememberMe' ? e.target.checked : e.target.value;
@@ -83,8 +107,33 @@ export default function LoginPage() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    if (googleAuthLockRef.current || isGoogleLoading || isSubmitting) return;
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!isConfigured) {
+      setErrorMessage(configError);
+      return;
+    }
+
+    googleAuthLockRef.current = true;
+    setIsGoogleLoading(true);
+
+    const res = await signInWithGoogle({
+      redirectFrom: location.state?.from,
+    });
+
+    if (res?.error) {
+      googleAuthLockRef.current = false;
+      setIsGoogleLoading(false);
+      setErrorMessage(res.error);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isGoogleLoading) return;
     setErrorMessage('');
     setSuccessMessage('');
 
@@ -112,7 +161,7 @@ export default function LoginPage() {
       return;
     }
 
-    const destination = location.state?.from || '/';
+    const destination = location.state?.from || consumePostAuthRedirect() || '/';
     navigate(destination, { replace: true });
   };
 
@@ -301,7 +350,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleLoading}
               className="shipora-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#2563EB]/25 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#101C2C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
             >
               {isSubmitting ? (
@@ -317,6 +366,12 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <GoogleAuthButton
+            onClick={handleGoogleSignIn}
+            isLoading={isGoogleLoading}
+            disabled={isSubmitting}
+          />
 
           <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
             New to Shipora?{' '}

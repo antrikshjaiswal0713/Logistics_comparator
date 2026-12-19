@@ -323,4 +323,72 @@ describe('profileService', () => {
     expect(missingRes.tableMissing).toBe(true);
     expect(missingRes.error).toContain('Profiles table is unavailable');
   });
+
+  it('supports Google OAuth user_metadata.name fallback and nullable phone for new and returning users without duplicates', async () => {
+    const googleUser = {
+      id: 'google-uuid-456',
+      email: 'google.seller@gmail.com',
+      user_metadata: {
+        name: 'Meera Krishnan',
+        avatar_url: 'https://lh3.googleusercontent.com/a/example',
+      },
+    };
+
+    expect(buildProfilePayload(googleUser)).toEqual({
+      id: 'google-uuid-456',
+      full_name: 'Meera Krishnan',
+      email: 'google.seller@gmail.com',
+      phone: null,
+    });
+
+    const insertedGoogleRow = {
+      id: 'google-uuid-456',
+      full_name: 'Meera Krishnan',
+      email: 'google.seller@gmail.com',
+      phone: null,
+    };
+    const firstInsertMock = vi.fn(() => ({
+      select: vi.fn(() => ({
+        single: vi.fn().mockResolvedValue({ data: insertedGoogleRow, error: null }),
+      })),
+    }));
+
+    const firstTimeClient = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          })),
+        })),
+        insert: firstInsertMock,
+      })),
+    };
+
+    const createdRes = await ensureUserProfile(firstTimeClient, googleUser);
+    expect(createdRes.created).toBe(true);
+    expect(createdRes.profile).toEqual(insertedGoogleRow);
+    expect(firstInsertMock).toHaveBeenCalledWith({
+      id: 'google-uuid-456',
+      full_name: 'Meera Krishnan',
+      email: 'google.seller@gmail.com',
+      phone: null,
+    });
+
+    const returningInsertMock = vi.fn();
+    const returningClient = {
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn().mockResolvedValue({ data: insertedGoogleRow, error: null }),
+          })),
+        })),
+        insert: returningInsertMock,
+      })),
+    };
+
+    const returningRes = await ensureUserProfile(returningClient, googleUser);
+    expect(returningRes.created).toBe(false);
+    expect(returningRes.profile).toEqual(insertedGoogleRow);
+    expect(returningInsertMock).not.toHaveBeenCalled();
+  });
 });

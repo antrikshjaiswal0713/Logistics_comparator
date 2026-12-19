@@ -52,9 +52,12 @@ export default function DashboardNavbar({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef(null);
 
-  const displayName = profile?.full_name || user?.user_metadata?.full_name || user?.email || 'Shipora Account';
+  const fallbackMetaName =
+    user?.user_metadata?.full_name || user?.user_metadata?.name;
+  const displayName =
+    profile?.full_name || fallbackMetaName || user?.email || 'Shipora Account';
   const displayEmail = profile?.email || user?.email || '';
-  const initials = getInitials(profile?.full_name || user?.user_metadata?.full_name, displayEmail);
+  const initials = getInitials(profile?.full_name || fallbackMetaName, displayEmail);
 
   useEffect(() => {
     const handleOutsideClick = (event) => {

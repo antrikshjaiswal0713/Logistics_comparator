@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   User,
   Mail,
@@ -16,8 +16,13 @@ import {
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import BrandLogo from '../components/layout/BrandLogo';
+import GoogleAuthButton from '../components/auth/GoogleAuthButton';
 import { validateRegisterForm } from '../utils/authValidation';
 import { useAuth } from '../context/AuthContext';
+import {
+  buildUrlWithoutOAuthErrors,
+  extractOAuthCallbackError,
+} from '../services/authService';
 
 const INITIAL_FORM = {
   fullName: '',
@@ -29,15 +34,33 @@ const INITIAL_FORM = {
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { signUp, isConfigured, configError } = useAuth();
+  const location = useLocation();
+  const { signUp, signInWithGoogle, isConfigured, configError } = useAuth();
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(() =>
+    extractOAuthCallbackError(location.search, location.hash)
+  );
   const [confirmationEmail, setConfirmationEmail] = useState('');
+  const googleAuthLockRef = useRef(false);
+
+  useEffect(() => {
+    const callbackError = extractOAuthCallbackError(location.search, location.hash);
+    if (!callbackError) return;
+
+    setErrorMessage(callbackError);
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const cleanedUrl = buildUrlWithoutOAuthErrors(window.location.href);
+      if (cleanedUrl) {
+        window.history.replaceState(window.history.state, '', cleanedUrl);
+      }
+    }
+  }, [location.search, location.hash]);
 
   const handleChange = (field) => (e) => {
     let val = e.target.value;
@@ -52,8 +75,33 @@ export default function RegisterPage() {
     setConfirmationEmail('');
   };
 
+  const handleGoogleSignUp = async () => {
+    if (googleAuthLockRef.current || isGoogleLoading || isSubmitting) return;
+    setErrorMessage('');
+    setConfirmationEmail('');
+
+    if (!isConfigured) {
+      setErrorMessage(configError);
+      return;
+    }
+
+    googleAuthLockRef.current = true;
+    setIsGoogleLoading(true);
+
+    const res = await signInWithGoogle({
+      redirectFrom: location.state?.from,
+    });
+
+    if (res?.error) {
+      googleAuthLockRef.current = false;
+      setIsGoogleLoading(false);
+      setErrorMessage(res.error);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isGoogleLoading) return;
     setErrorMessage('');
     setConfirmationEmail('');
 
@@ -374,7 +422,7 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleLoading}
               className="shipora-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-6 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-[#2563EB]/25 hover:bg-[#1D4ED8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#101C2C] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-75 cursor-pointer"
             >
               {isSubmitting ? (
@@ -390,6 +438,12 @@ export default function RegisterPage() {
               )}
             </button>
           </form>
+
+          <GoogleAuthButton
+            onClick={handleGoogleSignUp}
+            isLoading={isGoogleLoading}
+            disabled={isSubmitting}
+          />
 
           <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
             Already have an account?{' '}

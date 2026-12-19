@@ -7,8 +7,10 @@ import {
 import {
   signUpWithSupabase,
   signInWithSupabase,
+  signInWithGoogleOAuth,
   resetPasswordWithSupabase,
   signOutWithSupabase,
+  savePostAuthRedirect,
 } from '../services/authService';
 import { ensureUserProfile, updateUserProfile } from '../services/profileService';
 
@@ -160,6 +162,15 @@ export function AuthProvider({ children, client = supabase }) {
     return res;
   };
 
+  const signInWithGoogle = async ({ redirectFrom } = {}) => {
+    if (redirectFrom) {
+      savePostAuthRedirect(redirectFrom);
+    }
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+    return signInWithGoogleOAuth(client, { redirectTo });
+  };
+
   const refreshProfile = async () => {
     if (!client || !session?.user) return null;
     const res = await ensureUserProfile(client, session.user);
@@ -196,6 +207,7 @@ export function AuthProvider({ children, client = supabase }) {
       updateProfile,
       signUp,
       signIn,
+      signInWithGoogle,
       resetPassword,
       signOut,
     }),

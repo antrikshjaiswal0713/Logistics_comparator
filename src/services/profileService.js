@@ -22,7 +22,11 @@ export function buildProfilePayload(user, overrides = {}) {
     throw new Error('Authenticated user ID is required to build a profile payload.');
   }
 
-  const rawName = overrides.fullName ?? user.user_metadata?.full_name ?? '';
+  const rawName =
+    overrides.fullName ??
+    user.user_metadata?.full_name ??
+    user.user_metadata?.name ??
+    '';
   const rawEmail = overrides.email ?? user.email ?? '';
   const rawPhone = overrides.phone ?? user.user_metadata?.mobile ?? null;
   const trimmedPhone = rawPhone === null || rawPhone === undefined ? '' : String(rawPhone).trim();
